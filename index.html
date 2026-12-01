@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#f9a8d4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>赛博捏捏柜</title>
+<style>
+  :root{
+    --pink:#f9a8d4;--pink-deep:#f472b6;--lavender:#c4b5fd;--ink:#3d2e3a;--ink-soft:#9a8595;
+    --glass:rgba(255,255,255,.55);--glass-strong:rgba(255,255,255,.78);
+    --border:rgba(255,255,255,.8);
+    --shadow:0 2px 8px rgba(61,46,58,.05),0 12px 30px rgba(244,114,182,.12),inset 0 1px 0 rgba(255,255,255,.9);
+    --shadow-lg:0 6px 18px rgba(61,46,58,.08),0 30px 60px rgba(244,114,182,.22),inset 0 1px 0 rgba(255,255,255,.9);
+    --spring:cubic-bezier(.34,1.56,.64,1);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  *::-webkit-scrollbar{display:none}
+  *{scrollbar-width:none}
+  html,body{height:100%;overflow:hidden}
+  body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;color:var(--ink);
+    background:linear-gradient(135deg,#fdf2f8 0%,#f6f1ff 38%,#fff8ef 68%,#fce7f3 100%);-webkit-font-smoothing:antialiased}
+
+  /* ---------- 液态背景：缓慢流动的彩色光晕 ---------- */
+  .blob{position:fixed;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:0;will-change:transform}
+  .b1{width:460px;height:460px;background:#fbcfe8;top:-140px;left:-120px;opacity:.55;animation:drift1 22s ease-in-out infinite}
+  .b2{width:400px;height:400px;background:#ddd6fe;bottom:-120px;right:-100px;opacity:.5;animation:drift2 27s ease-in-out infinite}
+  .b3{width:340px;height:340px;background:#fde68a;top:38%;left:52%;opacity:.28;animation:drift3 31s ease-in-out infinite}
+  .b4{width:300px;height:300px;background:#a7f3d0;bottom:22%;left:-80px;opacity:.28;animation:drift1 35s ease-in-out infinite reverse}
+  @keyframes drift1{0%{transform:translate(0,0) scale(1)}50%{transform:translate(60px,40px) scale(1.18)}100%{transform:translate(0,0) scale(1)}}
+  @keyframes drift2{0%{transform:translate(0,0) scale(1.05)}50%{transform:translate(-50px,-45px) scale(.9)}100%{transform:translate(0,0) scale(1.05)}}
+  @keyframes drift3{0%{transform:translate(0,0)}50%{transform:translate(-70px,50px) scale(1.15)}100%{transform:translate(0,0)}}
+
+  /* ---------- 页面框架（内部滚动、无滚动条、边缘渐隐） ---------- */
+  .page{position:absolute;inset:0;padding:16px 16px 96px;display:none;overflow:hidden}
+  .page.active{display:flex;flex-direction:column;animation:pageIn .45s var(--spring)}
+  @keyframes pageIn{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:none}}
+  /* 悬浮岛式顶部工具栏 */
+  .island{position:relative;z-index:20;flex-shrink:0;border-radius:26px;padding:16px 18px 14px;margin-bottom:6px;
+    background:rgba(255,255,255,.6);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);
+    border:1px solid rgba(255,255,255,.9);box-shadow:var(--shadow)}
+  .island h1{font-size:22px;letter-spacing:.5px;font-weight:800}
+  .island .sub{font-size:11.5px;color:var(--ink-soft);margin-top:2px;letter-spacing:.5px}
+  .head-row{display:flex;align-items:center;gap:8px}
+  .head-row h1{margin-right:auto}
+  /* 滚动区 + mask-image 上下渐隐景深 */
+  .scroll-zone{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 2px 16px;
+    -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 20px,#000 calc(100% - 28px),transparent 100%);
+    mask-image:linear-gradient(to bottom,transparent 0,#000 20px,#000 calc(100% - 28px),transparent 100%);
+    transition:transform .45s var(--spring)}
+  .search-box{display:flex;align-items:center;gap:8px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--border);border-radius:999px;padding:9px 16px;box-shadow:var(--shadow);margin-top:12px}
+  .search-box input{border:none;outline:none;background:transparent;width:100%;font-size:13.5px;color:var(--ink);font-family:inherit}
+  .search-box input::placeholder{color:#b9a6b3}
+  .i-btn{flex-shrink:0;width:36px;height:36px;border-radius:12px;border:1px solid var(--border);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow);
+    cursor:pointer;font-size:15px;color:var(--ink);display:flex;align-items:center;justify-content:center;font-family:inherit;transition:transform .2s var(--spring),background .2s,color .2s}
+  .i-btn.on{background:linear-gradient(135deg,var(--pink),var(--lavender));color:#fff;border-color:transparent}
+
+  /* ---------- 通用组件 ---------- */
+  .btn{border:none;cursor:pointer;border-radius:999px;padding:9px 18px;font-size:13px;font-weight:600;letter-spacing:.5px;font-family:inherit;transition:transform .25s var(--spring),box-shadow .25s;white-space:nowrap}
+  .btn-primary{background:linear-gradient(135deg,var(--pink),var(--lavender));color:#fff;box-shadow:0 8px 20px rgba(244,114,182,.32)}
+  .btn-ghost{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--border);color:var(--ink);box-shadow:var(--shadow)}
+  .btn-danger{background:rgba(255,228,230,.85);color:#e11d48;border:1px solid rgba(225,29,72,.15)}
+  .btn-sm{padding:6px 13px;font-size:12px}
+  .glass{background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow)}
+  .chip{display:inline-block;font-size:11px;background:rgba(249,168,212,.16);color:#be5b95;border-radius:999px;padding:3px 10px;border:1px solid rgba(249,168,212,.32)}
+  .stars{color:#fbbf24;font-size:13px;letter-spacing:2px}
+  .stars .off{color:#ecdfe9}
+  /* 卡片打分星条：纯星星无底框，双层 SVG 宽度裁剪实现 0.5 半星 */
+  .rate-wrap{display:inline-flex;gap:1.5px;align-items:center;touch-action:none;cursor:pointer;vertical-align:middle;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  .rate-wrap.static{cursor:default;touch-action:auto}
+  .r-star{position:relative;width:14px;height:14px;flex:none}
+  .r-star svg{width:14px;height:14px;display:block}
+  .r-base{color:#e4d8e2}
+  .r-fill{position:absolute;top:0;left:0;height:100%;overflow:hidden;color:#fbbf24}
+  .rate-wrap.lg .r-star{width:21px;height:21px}
+  .rate-wrap.lg .r-star svg{width:21px;height:21px}
+  .list-view .r-star{width:12px;height:12px}
+  .list-view .r-star svg{width:12px;height:12px}
+  .series-list .r-star{width:12px;height:12px}
+  .series-list .r-star svg{width:12px;height:12px}
+  /* pointerdown 即时按压缩放 */
+  .pressable{transition:transform .22s var(--spring),box-shadow .22s}
+  .pressable.pressing{transform:scale(.96)!important;box-shadow:0 2px 8px rgba(61,46,58,.06)!important;filter:brightness(.98)}
+
+  /* ---------- 状态标签（多选组合） ---------- */
+  .status-tabs{display:flex;gap:9px;overflow-x:auto;padding:2px 2px 12px;margin-bottom:4px}
+  .status-tabs .st{flex-shrink:0;border:1px solid var(--border);cursor:pointer;font-family:inherit;background:var(--glass);backdrop-filter:blur(14px);border-radius:999px;padding:8px 17px;font-size:13px;color:var(--ink-soft);box-shadow:var(--shadow);transition:all .28s var(--spring)}
+  .status-tabs .st b{font-size:12px;margin-left:4px}
+  .status-tabs .st.on{background:linear-gradient(135deg,var(--pink),var(--lavender));color:#fff;box-shadow:0 8px 20px rgba(244,114,182,.3)}
+  .filter-hint{font-size:11px;color:var(--ink-soft);padding:0 4px 8px;letter-spacing:.3px}
+
+  /* ---------- 视图：网格瀑布流 / 紧凑列表 ---------- */
+  .masonry{column-gap:16px;column-count:2}
+  @media(min-width:860px){.masonry{column-count:3}}
+  @media(min-width:1200px){.masonry{column-count:4}}
+  .list-view{display:flex;flex-direction:column;gap:10px}
+  .card{break-inside:avoid;margin-bottom:16px;background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.7);border-radius:22px;
+    box-shadow:var(--shadow);overflow:hidden;cursor:pointer;animation:pageIn .4s var(--spring) both;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .list-view .card{margin-bottom:0;display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:18px}
+  .card:hover{box-shadow:var(--shadow-lg)}
+  .card-img{height:150px;display:flex;align-items:center;justify-content:center;font-size:52px;background:linear-gradient(150deg,rgba(252,231,243,.9),rgba(237,233,254,.9));position:relative;overflow:hidden}
+  .list-view .card-img{width:72px;height:72px;flex-shrink:0;border-radius:14px;font-size:32px}
+  .card-img img{max-width:92%;max-height:92%;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(61,46,58,.14));cursor:zoom-in}
+  .qty-chip{position:absolute;top:9px;right:9px;background:rgba(255,255,255,.8);backdrop-filter:blur(6px);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;color:var(--pink-deep)}
+  .status-chip{position:absolute;top:9px;left:9px;background:rgba(255,255,255,.8);backdrop-filter:blur(6px);border-radius:999px;padding:3px 10px;font-size:11px;color:var(--ink-soft)}
+  .card-body{padding:12px 14px 14px;flex:1;min-width:0}
+  .list-view .card-body{padding:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .card-body h4{font-size:14.5px;margin-bottom:4px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .list-view .card-body h4{font-size:14px;min-width:110px;flex:1}
+  .card-body .from{font-size:11.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card-body .row{display:flex;align-items:center;justify-content:space-between;margin-top:7px}
+  .list-view .card-body .row{margin-top:0;gap:10px}
+  .card-body .price{color:var(--pink-deep);font-weight:700;font-size:13.5px}
+  .list-meta{font-size:11px;color:var(--ink-soft);white-space:nowrap}
+  .list-meta b{color:var(--ink);font-weight:600}
+
+  /* ---------- 逛商家 ---------- */
+  .split{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+  .shop-side{display:flex;flex-direction:row;gap:10px;overflow-x:auto;padding-bottom:4px;flex-shrink:0}
+  @media(min-width:768px){.split{grid-template-columns:180px 1fr}.shop-side{flex-direction:column;overflow:visible;padding:0}}
+  .shop-item{display:flex;align-items:center;gap:9px;padding:11px 13px;border-radius:16px;cursor:pointer;background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--border);box-shadow:var(--shadow);font-size:13.5px;transition:all .28s var(--spring);white-space:nowrap}
+  .shop-item .av{width:30px;height:30px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:13px;background:linear-gradient(135deg,var(--pink),var(--lavender))}
+  .shop-item .av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+  .shop-item.on{background:var(--glass-strong);border-color:rgba(244,114,182,.5);box-shadow:0 10px 24px rgba(244,114,182,.22);transform:translateX(3px)}
+  .shop-main{min-width:0}
+  .series-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:13px}
+  .series-card{background:var(--glass);backdrop-filter:blur(16px);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);overflow:hidden;cursor:pointer;transition:transform .25s var(--spring),box-shadow .25s;text-align:center}
+  .series-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+  .series-card .ph{height:92px;display:flex;align-items:center;justify-content:center;font-size:34px;background:linear-gradient(150deg,rgba(252,231,243,.9),rgba(237,233,254,.9))}
+  .series-card .ph img{width:100%;height:100%;object-fit:contain}
+  .series-card .lab{padding:10px 8px 12px;font-size:13px;font-weight:600}
+  .series-card .lab span{display:block;font-size:10.5px;color:var(--ink-soft);font-weight:400;margin-top:3px}
+  .dash{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0 20px}
+  .stat{padding:16px;border-radius:18px;background:var(--glass);backdrop-filter:blur(16px);border:1px solid var(--border);box-shadow:var(--shadow)}
+  .stat .k{font-size:11px;color:var(--ink-soft);letter-spacing:1px}
+  .stat .v{font-size:21px;font-weight:800;margin-top:4px;color:var(--pink-deep)}
+  .stat .v small{font-size:12px;font-weight:600}
+  .item-flow{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
+  .item-flow .card{margin-bottom:0}
+
+  /* ---------- 单期端箱详情页：工具栏 / 手感筛选 / 列表视图 / 手感标签 ---------- */
+  .series-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .tool-btn{border:1px solid var(--border);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:12px;padding:8px 12px;font-size:12px;font-family:inherit;color:var(--ink);cursor:pointer;box-shadow:var(--shadow);white-space:nowrap;transition:transform .22s var(--spring)}
+  .tool-btn.on{background:linear-gradient(135deg,rgba(249,168,212,.3),rgba(196,181,253,.3));color:var(--pink-deep);font-weight:700}
+  .tool-btn.dir-btn{min-width:40px;font-size:15px;font-weight:800;color:var(--pink-deep)}
+  .feel-filter{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;margin-bottom:2px}
+  .feel-filter .ft{flex-shrink:0;border:1px solid var(--border);background:var(--glass);backdrop-filter:blur(14px);border-radius:999px;padding:7px 15px;font-size:12px;color:var(--ink-soft);cursor:pointer;font-family:inherit;box-shadow:var(--shadow);transition:all .28s var(--spring)}
+  .feel-filter .ft.on{background:linear-gradient(135deg,var(--pink),var(--lavender));color:#fff;border-color:transparent;box-shadow:0 8px 18px rgba(244,114,182,.28)}
+  .feel-tag{display:inline-flex;align-items:center;gap:2px;font-size:10px;background:rgba(249,168,212,.18);color:#be5b95;border:1px solid rgba(249,168,212,.45);border-radius:999px;padding:2px 8px;font-weight:700;white-space:nowrap}
+  .feel-line{margin-top:4px}
+  .series-list{display:flex;flex-direction:column;gap:10px}
+  .series-list .card{display:flex;align-items:center;gap:12px;padding:9px 12px;margin:0;border-radius:18px}
+  .series-list .card-img{width:72px;height:72px;flex-shrink:0;border-radius:14px;font-size:32px}
+  .series-list .card-body{flex:1;min-width:0;padding:0}
+  .series-list .s-meta{font-size:11px;color:var(--ink-soft);white-space:nowrap;min-width:50px;text-align:center;flex-shrink:1}
+  .series-list .s-meta b{color:var(--ink);font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis}
+  .series-list .s-meta .price{color:var(--pink-deep)}
+  @media(max-width:560px){.series-list .s-meta{min-width:44px;font-size:10px}.series-list .s-meta b{font-size:11px}}
+  .sales-badge{position:absolute;bottom:9px;left:9px;background:linear-gradient(135deg,var(--pink),var(--lavender));color:#fff;border-radius:999px;padding:4px 11px;font-size:11px;font-weight:700;box-shadow:0 5px 12px rgba(244,114,182,.35)}
+  /* 心愿单收藏星标（逛商家单品卡片右上角）—— 独立事件层，绝不冒泡触发详情/放大/按压 */
+  .wish-star{position:absolute;top:8px;right:8px;z-index:5;width:33px;height:33px;border-radius:50%;border:1px solid rgba(255,255,255,.92);
+    background:rgba(255,255,255,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:0;font-family:inherit;
+    font-size:19px;line-height:1;color:#b7a9b4;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 3px 10px rgba(61,46,58,.12);transition:transform .25s var(--spring),color .25s,background .25s,-webkit-transform .25s var(--spring)}
+  .wish-star:hover{transform:scale(1.12)}
+  .wish-star:active{transform:scale(.88)}
+  .wish-star.on{color:#fbbf24;background:rgba(255,250,232,.92);border-color:rgba(251,191,36,.55);box-shadow:0 4px 12px rgba(251,191,36,.32)}
+  .series-list .wish-star{width:26px;height:26px;font-size:15px;top:4px;right:4px}
+  .crumb{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-soft);flex-wrap:wrap;margin-bottom:16px}
+  .crumb .ck{cursor:pointer;padding:5px 13px;border-radius:999px;background:var(--glass);border:1px solid var(--border);transition:all .2s}
+  .crumb .ck:hover{color:var(--pink-deep)}
+  .crumb .ck.cur{background:linear-gradient(135deg,var(--pink),var(--lavender));color:#fff;border-color:transparent}
+
+  /* ---------- 心愿单 ---------- */
+  .wish-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:15px}
+  .wish-card{position:relative;background:var(--glass);backdrop-filter:blur(16px);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow);padding:16px;transition:transform .25s var(--spring),box-shadow .25s;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .wish-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+  .wish-card .em{font-size:36px;margin-bottom:8px}
+  .wish-card h4{font-size:15px;margin-bottom:4px}
+  .wish-card .p{color:var(--pink-deep);font-weight:800;font-size:16px;margin-top:6px}
+  .wish-card .em img{max-width:100%;max-height:66px;object-fit:contain;border-radius:10px}
+  .wish-card .note{font-size:12px;color:var(--ink-soft);margin-top:5px;line-height:1.55}
+
+  /* ---------- 设置 ---------- */
+  .set-group{margin-bottom:18px;padding:20px 24px}
+  .set-group h3{font-size:14px;margin-bottom:4px}
+  .set-group .d{font-size:12px;color:var(--ink-soft);margin-bottom:13px;line-height:1.6}
+  .set-group .btns{display:flex;gap:10px;flex-wrap:wrap}
+
+  /* ---------- 悬浮岛式底部导航 ---------- */
+  .tabbar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;
+    display:flex;gap:4px;padding:7px 10px;border-radius:28px;background:rgba(255,255,255,.66);backdrop-filter:blur(26px) saturate(160%);-webkit-backdrop-filter:blur(26px) saturate(160%);
+    border:1px solid rgba(255,255,255,.9);box-shadow:0 16px 40px rgba(244,114,182,.25),0 3px 10px rgba(196,181,253,.12),inset 0 1px 0 rgba(255,255,255,.9)}
+  .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:none;background:transparent;cursor:pointer;font-family:inherit;
+    padding:8px 26px;border-radius:20px;font-size:10.5px;color:var(--ink-soft);transition:all .32s var(--spring);letter-spacing:1px}
+  .tab .ic{font-size:19px;line-height:1.15;filter:grayscale(.55);opacity:.75;transition:all .32s var(--spring)}
+  .tab.on{background:linear-gradient(135deg,rgba(249,168,212,.28),rgba(196,181,253,.28));color:var(--pink-deep);font-weight:700}
+  .tab.on .ic{filter:none;opacity:1;transform:translateY(-1px) scale(1.12)}
+
+  /* ---------- iOS 交互组件 ---------- */
+  .cost-tile{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;margin-bottom:14px;border-radius:22px}
+  .cost-tile .k{font-size:11px;color:var(--ink-soft);letter-spacing:1.5px}
+  .cost-tile .v{font-size:23px;font-weight:800;color:var(--pink-deep);margin-top:3px;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+  .cost-tile .eye{border:none;background:rgba(255,255,255,.72);width:40px;height:40px;border-radius:50%;font-size:17px;cursor:pointer;box-shadow:0 4px 10px rgba(61,46,58,.08);transition:transform .25s var(--spring)}
+  .cost-tile .eye:hover{transform:scale(1.1)}
+  .sel-check{position:absolute;top:10px;left:10px;width:27px;height:27px;border-radius:50%;border:2px solid rgba(255,255,255,.95);background:rgba(255,255,255,.42);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;font-size:13px;color:transparent;transition:all .28s var(--spring);z-index:4;box-shadow:0 3px 8px rgba(61,46,58,.15)}
+  .sel-check.on{background:linear-gradient(135deg,var(--pink),var(--lavender));color:#fff;border-color:transparent;transform:scale(1.12)}
+  .card.selecting .status-chip,.card.selecting .sales-badge,.card.selecting .wish-star,.card.selecting .rate-wrap{opacity:0;pointer-events:none}
+  /* 多选模式：彻底禁用卡片入场/按压/勾选框上的一切 transform 与过渡，杜绝勾选抖动闪烁 */
+  .card.selecting,.card.selecting *{animation:none!important;transition:none!important;transform:none!important}
+  .card.selecting .card-img img{cursor:pointer}
+  /* 勾选态只改边框与阴影，绝不使用 transform:scale */
+  .card.picked,.wish-card.picked{box-shadow:0 0 0 2.5px rgba(244,114,182,.55),var(--shadow);border-color:rgba(244,114,182,.6)}
+  .sel-check.on{transform:none!important}
+  /* 心愿卡片备注 */
+  .wish-note{font-size:11.5px;color:var(--ink-soft);margin-top:6px;line-height:1.5;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .wish-ph{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%}
+  .wish-ph .wish-heart{display:block;width:56px;height:56px;filter:drop-shadow(0 6px 10px rgba(244,114,182,.28))}
+  .list-view .wish-ph .wish-heart{width:34px;height:34px}
+  .wish-ph i{position:absolute;font-style:normal;font-size:13px;font-weight:800;color:#be5b95;bottom:10px;right:12px;background:rgba(255,255,255,.9);border-radius:999px;padding:1px 8px;box-shadow:0 2px 6px rgba(61,46,58,.12)}
+  .list-view .wish-ph i{font-size:10px;bottom:4px;right:3px;padding:0 4px}
+  /* 修复：底部操作栏默认完全隐藏（不可见、不可点），show 时滑入 */
+  .sel-bar{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:8px;padding:11px 13px;border-radius:26px;
+    background:rgba(255,255,255,.86);backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);border:1px solid var(--border);box-shadow:var(--shadow-lg);width:min(450px,94vw);
+    opacity:0;visibility:hidden;pointer-events:none;transform:translateX(-50%) translateY(140%);
+    transition:transform .42s var(--spring),opacity .28s ease,visibility .42s}
+  .sel-bar.show{opacity:1;visibility:visible;pointer-events:auto;transform:translateX(-50%) translateY(0)}
+  .sel-bar .sb-btn{flex:1;padding:9px 4px;border-radius:16px;border:1px solid var(--border);background:rgba(255,255,255,.7);cursor:pointer;font-family:inherit;font-size:12px;font-weight:600;color:var(--ink);transition:transform .2s var(--spring),background .2s}
+  .sel-bar .sb-btn.danger{background:rgba(255,228,230,.9);color:#e11d48;border-color:rgba(225,29,72,.15)}
+  .sel-bar .sb-btn:active{transform:scale(.95)}
+  .select-head-row{display:none}
+
+  /* ---------- Action Sheet / 排序面板 ---------- */
+  .sheet-overlay{position:fixed;inset:0;background:rgba(61,46,58,.32);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none;align-items:flex-end;justify-content:center;z-index:65;padding:14px calc(14px + env(safe-area-inset-left)) calc(18px + env(safe-area-inset-bottom))}
+  .sheet-overlay.show{display:flex;animation:fadeIn .2s ease}
+  .ctx-sheet{width:min(420px,94vw);background:rgba(255,255,255,.9);backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px);border:1px solid var(--border);border-radius:26px;box-shadow:var(--shadow-lg);overflow:hidden;transform:translateY(50px);opacity:0;animation:sheetUp .38s var(--spring) forwards}
+  .sheet-title{text-align:center;font-size:12px;color:var(--ink-soft);padding:15px 16px 4px;letter-spacing:.5px}
+  @keyframes sheetUp{to{transform:translateY(0);opacity:1}}
+  .ctx-sheet button{display:block;width:100%;border:none;background:transparent;padding:16px;font-size:15px;font-family:inherit;cursor:pointer;color:var(--ink);border-top:1px solid rgba(244,114,182,.12);transition:background .15s;text-align:center}
+  .ctx-sheet button:first-of-type{border-top:none}
+  .ctx-sheet button:active{background:rgba(249,168,212,.15)}
+  .ctx-sheet button.danger{color:#e11d48;font-weight:700}
+  .ctx-sheet button.cancel{color:var(--ink-soft);font-weight:600}
+  .ctx-sheet button.primary{color:var(--pink-deep);font-weight:700}
+
+  /* ---------- 弹窗 ---------- */
+  .overlay{position:fixed;inset:0;background:rgba(61,46,58,.28);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center;z-index:60;padding:18px}
+  .overlay.show{display:flex;animation:fadeIn .22s ease}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .modal{position:relative;background:var(--glass-strong);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);border:1px solid var(--border);border-radius:26px;box-shadow:var(--shadow-lg);width:min(480px,94vw);max-height:86vh;overflow-y:auto;padding:24px;animation:popIn .42s var(--spring)}
+  @keyframes popIn{from{transform:scale(.84) translateY(18px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+  .modal h3{font-size:18px;margin-bottom:15px}
+  .d-hero{height:190px;border-radius:18px;background:linear-gradient(150deg,#fce7f3,#ede9fe);display:flex;align-items:center;justify-content:center;font-size:72px;margin-bottom:15px;overflow:hidden;position:relative}
+  .d-hero img{max-width:90%;max-height:90%;object-fit:contain;filter:drop-shadow(0 12px 16px rgba(61,46,58,.15));cursor:zoom-in}
+  .kv-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin:13px 0}
+  .kv-col{display:flex;flex-direction:column;gap:9px;min-width:0}
+  .kv{background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.85);border-radius:13px;padding:9px 13px}
+  .kv .k{font-size:10.5px;color:var(--ink-soft);letter-spacing:1px}
+  .kv .v{font-size:14px;font-weight:600;margin-top:2px}
+  .kv .v.price{color:var(--pink-deep);font-weight:700}
+  .amt-strip{background:linear-gradient(135deg,rgba(249,168,212,.22),rgba(196,181,253,.22));border:1px solid rgba(244,114,182,.28);border-radius:13px;padding:10px 14px;font-size:12.5px;color:var(--ink-soft);margin:0 0 12px}
+  .amt-strip b{color:var(--pink-deep);font-size:15px}
+  .note-box{background:rgba(255,247,237,.75);border-radius:13px;padding:11px 15px;font-size:13px;line-height:1.7;color:#7a5c4e;white-space:pre-wrap}
+  .modal-actions{display:flex;gap:9px;margin-top:17px;justify-content:flex-end;flex-wrap:wrap}
+  .form-row{margin-bottom:13px}
+  .form-row label{display:block;font-size:12px;color:var(--ink-soft);margin-bottom:5px;letter-spacing:.5px}
+  .form-row input,.form-row select,.form-row textarea{width:100%;border:1px solid rgba(244,114,182,.22);background:rgba(255,255,255,.75);border-radius:12px;padding:9px 13px;font-size:13.5px;color:var(--ink);font-family:inherit;outline:none;transition:border .2s,box-shadow .2s}
+  .form-row input:focus,.form-row select:focus,.form-row textarea:focus{border-color:var(--pink);box-shadow:0 0 0 4px rgba(249,168,212,.16)}
+  .form-row textarea{resize:vertical;min-height:64px}
+  .form-2col{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .form-3col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:11px}
+  .star-picker{font-size:24px;cursor:pointer;user-select:none;letter-spacing:5px}
+  .star-picker span{color:#ecdfe9;transition:transform .2s var(--spring),color .2s;display:inline-block}
+  .star-picker span.on{color:#fbbf24;transform:scale(1.15)}
+  .img-pick{border:1.5px dashed rgba(244,114,182,.4);border-radius:13px;padding:12px;text-align:center;color:var(--ink-soft);font-size:12.5px;cursor:pointer}
+  .img-pick:hover{background:rgba(255,255,255,.6)}
+  .img-pick img{max-height:100px;max-width:100%;object-fit:contain;border-radius:10px;display:block;margin:0 auto 5px}
+  .empty{text-align:center;padding:60px 20px;color:var(--ink-soft)}
+  .empty .big{font-size:44px;display:block;margin-bottom:12px}
+  .empty p{font-size:13px;line-height:1.8}
+  .toast{position:fixed;bottom:104px;left:50%;transform:translateX(-50%) translateY(16px);background:rgba(61,46,58,.9);color:#fff;padding:10px 22px;border-radius:999px;font-size:13px;opacity:0;transition:all .32s var(--spring);z-index:99;pointer-events:none;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .hidden-input{display:none}
+  .d-x{position:absolute;top:16px;right:16px;width:32px;height:32px;border-radius:50%;border:none;background:rgba(255,255,255,.78);backdrop-filter:blur(6px);cursor:pointer;font-size:14px;color:var(--ink-soft);box-shadow:0 4px 10px rgba(61,46,58,.12);transition:transform .2s var(--spring),color .2s;z-index:5;display:flex;align-items:center;justify-content:center}
+  .d-x.pen{right:56px;font-size:13px}
+  .d-x:hover{transform:scale(1.12);color:var(--ink)}
+  .shop-link{color:var(--pink-deep);font-weight:700;cursor:pointer;border-bottom:1px dashed rgba(244,114,182,.65);transition:opacity .2s}
+  .shop-link:hover{opacity:.7}
+  .ext-link{display:inline-flex;align-items:center;font-size:11px;color:var(--pink-deep);text-decoration:none;background:rgba(249,168,212,.16);border:1px solid rgba(249,168,212,.32);border-radius:999px;padding:2px 9px;margin-left:7px;vertical-align:1px;transition:all .22s var(--spring)}
+  .ext-link:hover{background:var(--pink-deep);color:#fff;transform:scale(1.06)}
+
+  /* ---------- Lightbox 图片全屏预览 ---------- */
+  .lightbox{position:fixed;inset:0;z-index:120;background:rgba(30,22,28,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:none;align-items:center;justify-content:center;opacity:0;transition:opacity .3s ease}
+  .lightbox.show{display:flex;opacity:1}
+  .lightbox img{max-width:92vw;max-height:88vh;object-fit:contain;will-change:transform;transition:transform .25s var(--spring);filter:drop-shadow(0 20px 40px rgba(0,0,0,.3))}
+  .lb-tip{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));font-size:12px;color:rgba(255,255,255,.75);letter-spacing:.5px}
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div>
+
+<!-- 模块一：我的柜子 -->
+<section class="page active" id="page-home">
+  <div class="island">
+    <div class="head-row normal-row">
+      <h1>🏠 我的柜子</h1>
+      <button class="i-btn" id="viewBtn" onclick="toggleView()" title="切换网格/列表视图">▦</button>
+      <button class="i-btn" id="sortBtn" onclick="openSortSheet()" title="排序">⇅</button>
+      <button class="btn btn-ghost btn-sm" id="selBtn" onclick="toggleSelectMode()">选择</button>
+      <button class="btn btn-primary btn-sm" id="homeAddBtn" onclick="homeAdd()">＋ 记录</button>
+    </div>
+    <div class="head-row select-head-row" id="selectHeadRow">
+      <h1 style="font-size:17px">已选择 <b id="selCountTop" style="color:var(--pink-deep)">0</b> 项</h1>
+      <button class="btn btn-ghost btn-sm" onclick="toggleSelectMode()">取消</button>
+    </div>
+    <div class="sub">私人藏品 · 按物流状态分类管理</div>
+    <div class="search-box"><span>🔍</span><input id="homeSearch" placeholder="搜索名称 / 店铺 / 期数…" oninput="renderHome()"></div>
+  </div>
+  <div class="scroll-zone" id="homeScroll">
+    <div id="costTile"></div>
+    <div class="status-tabs" id="statusTabs"></div>
+    <div class="filter-hint" id="filterHint"></div>
+    <div class="masonry" id="homeGrid"></div>
+    <div class="empty" id="homeEmpty" style="display:none"><span class="big">🧸</span><p>没有符合条件的捏捏～<br>换个筛选或点「＋ 记录」添加</p></div>
+  </div>
+</section>
+
+<!-- 模块二：逛商家 -->
+<section class="page" id="page-shops">
+  <div class="island">
+    <div class="head-row"><h1>🏪 逛商家</h1><button class="btn btn-ghost btn-sm" onclick="openShopForm()">＋ 新商家</button></div>
+    <div class="sub">商家 → 期数 → 单品，带销量看板</div>
+    <div class="search-box"><span>🔍</span><input id="shopSearch" placeholder="搜索捏捏（跨商家 / 跨期）…" oninput="renderShops()"></div>
+  </div>
+  <div class="scroll-zone">
+    <div class="split">
+      <div class="shop-side" id="shopSide"></div>
+      <div class="shop-main" id="shopMain"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 设置 -->
+<section class="page" id="page-set">
+  <div class="island"><div class="head-row"><h1>⚙️ 设置</h1></div><div class="sub">数据管理 · 全部存储在本机浏览器</div></div>
+  <div class="scroll-zone"><div id="setBody"></div></div>
+</section>
+
+<nav class="tabbar">
+  <button class="tab on pressable" data-t="home" onclick="switchTab('home')"><span class="ic">🏠</span>我的柜子</button>
+  <button class="tab pressable" data-t="shops" onclick="switchTab('shops')"><span class="ic">🏪</span>逛商家</button>
+  <button class="tab pressable" data-t="set" onclick="switchTab('set')"><span class="ic">⚙️</span>设置</button>
+</nav>
+
+<div class="overlay" id="detailOverlay" onclick="if(event.target===this)closeModal('detailOverlay')"><div class="modal" id="detailModal"></div></div>
+<div class="overlay" id="formOverlay" onclick="if(event.target===this)closeModal('formOverlay')"><div class="modal" id="formModal"></div></div>
+<!-- 多选底部操作栏 -->
+<div class="sel-bar" id="selBar">
+  <button class="sb-btn" id="selAllBtn" onclick="selectAll()">☑ 全选</button>
+  <button class="sb-btn" onclick="openMoveSheet()">↪ 移动到分类</button>
+  <button class="sb-btn danger" onclick="deleteSelected()">🗑 删除</button>
+</div>
+<!-- 单期端箱页专属多选操作栏 -->
+<div class="sel-bar" id="seriesSelBar">
+  <button class="sb-btn" id="seriesSelAllBtn" onclick="seriesSelectAll()">☑ 全选</button>
+  <button class="sb-btn" onclick="openSeriesBatchEdit()">✏️ 批量编辑</button>
+  <button class="sb-btn danger" onclick="seriesDeleteSelected()">🗑 删除</button>
+</div>
+<!-- 通用 Action Sheet（长按 / 排序 / 移动分类） -->
+<div class="sheet-overlay" id="ctxOverlay" onclick="if(event.target===this)closeCtx()"><div class="ctx-sheet" id="ctxSheet"></div></div>
+<!-- 通用图片上传（商家长按头像 / 期数端箱封面） -->
+<input type="file" id="uploadImgInput" class="hidden-input" accept="image/*" onchange="handleUploadImg(event)">
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <img id="lbImg" src="" alt="" onclick="event.stopPropagation()">
+  <div class="lb-tip">点击任意处关闭 · 双指缩放</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ==================== 数据层 ==================== */
+const KEY="nnCabinet_v3";
+const STATUS={owned:"已拥有",paid:"未发货",shipped:"已发货未到",none:"仅收录"};
+const EMOJIS=["🍑","🍰","🧸","🍓","🍮","🥞","🐷","🐰","🍬","🍞","☁️","🍡","🐙","🧁","🥐","🦆"];
+let db={items:[],shops:[],series:[],wishlist:[]};
+let statusFilters=new Set(["owned"]);   // 多选组合；空集=不限
+let showWish=false;
+let curShop=null,curSeries=null,pickedStars=0,formImages={};
+let viewMode=localStorage.getItem("nn_view")||"grid";   // grid | list
+let sortMode=localStorage.getItem("nn_sort")||"latest"; // latest | perGram | rating
+/* 单期端箱页独立状态 */
+let seriesViewMode="grid";                       // grid | list
+let seriesSortKey="default";                     // default | price | perGram | sales（排序维度）
+let seriesSortDir="desc";                        // asc | desc（排序方向，与维度独立组合）
+let seriesFeelFilter="__all__";                  // __all__ 或具体手感值
+let seriesSelectMode=false,seriesSelectedIds=new Set();
+let seriesBatchFeel="";                          // 批量导入弹窗内临时手感值
+
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=v=>{if(v==null||v==="")return null;const n=parseFloat(v);return isNaN(n)||!isFinite(n)?null:n};
+/* 安全重量：仅 >0 的有限数字才算有效，否则 null */
+const safeWeight=i=>{const w=num(i&&i.weight);return(w!=null&&w>0)?w:null};
+/* 安全克价：先校验重量有效（否则绝不显示克价），再取原始克价字段或价格/克重计算，必须有限且 >0 */
+const safePg=i=>{
+  if(!i||safeWeight(i)==null)return null;
+  const raw=[i.pricePerGram,i.unitPrice,i["克价"],i["客价"]].find(v=>v!=null&&num(v)!=null);
+  const pg=raw!=null?num(raw):(num(i.price)!=null?num(i.price)/safeWeight(i):null);
+  return(pg!=null&&isFinite(pg)&&pg>0)?pg:null;
+};
+/* 销量 / 销售额：销量只接受有效数字（含 0），无销量 null；销售额 = 单价 × 销量 动态计算，不入库 */
+/* 傻瓜式销量解析：兼容带引号数字、"1,234"、浮点字符串，parseInt 强制转换 */
+const parseSales=v=>{
+  if(v==null||v==="")return null;
+  const s=String(v).replace(/["'’,\s]/g,""); // 去掉引号、千分位逗号、空白
+  if(s==="")return null;
+  const n=parseInt(s,10);
+  return(isNaN(n)||!isFinite(n))?null:n;
+};
+const salesOf=i=>{const s=parseSales(i&&i.sales);return(s!=null&&s>=0)?s:null};
+const amountOf=i=>{const s=salesOf(i),p=num(i&&i.price);return(s!=null&&p!=null)?s*p:null};
+/* 展示用：无有效值一律返回 "—"，绝不出现 NaN */
+const W=v=>(v!=null&&isFinite(v))?v:"—";
+const P=v=>(v!=null&&isFinite(v))?"¥"+v:"—";
+const PG=v=>(v!=null&&isFinite(v))?"¥"+Number(v).toFixed(2)+"/g":"—";
+const dayOff=n=>Date.now()-n*86400000;
+const fmtDate=t=>t?new Date(t).toLocaleDateString("zh-CN",{month:"numeric",day:"numeric"}).replace("/","月")+"日":"—";
+const emojiFor=n=>{let h=0;for(const ch of(n||"捏捏"))h=(h*31+ch.codePointAt(0))>>>0;return EMOJIS[h%EMOJIS.length]};
+const starsHTML=n=>{let s="";for(let i=1;i<=5;i++)s+=i<=n?"★":'<span class="off">★</span>';return s};
+/* ---- 卡片打分星条：双层 SVG 宽度裁剪，支持 0.5 半星 ---- */
+const STAR_SVG='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.75 5.9 6.45.72-4.78 4.4 1.3 6.34L12 16.75 6.28 19.96l1.3-6.34L2.8 9.22l6.45-.72z"/></svg>';
+function rateStarsMarkup(r){
+  r=Math.max(0,Math.min(5,Math.round((parseFloat(r)||0)*2)/2));
+  let s="";
+  for(let i=1;i<=5;i++){
+    const f=Math.max(0,Math.min(1,r-(i-1)));   // 本颗星的填充比例：0 / 0.5 / 1
+    s+='<span class="r-star"><span class="r-base">'+STAR_SVG+'</span><span class="r-fill" style="width:'+(f*100)+'%">'+STAR_SVG+'</span></span>';
+  }
+  return s;
+}
+/* 卡片上的可交互星条（点按/左右滑动打分） */
+const rateWrapHTML=(id,r)=>'<span class="rate-wrap" data-rate-id="'+id+'" title="点按或左右滑动打分（0~5，支持半星）">'+rateStarsMarkup(r)+'</span>';
+/* 详情弹窗等场景的静态半星星条 */
+const starsStaticHTML=(r,cls)=>'<span class="rate-wrap static'+(cls?" "+cls:"")+'">'+rateStarsMarkup(r)+'</span>';
+const perGramOf=i=>safePg(i);
+/* 克价：安全克价（重量无效时返回 null，绝不产生 NaN） */
+const pgOf=i=>safePg(i);
+function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._tm);t._tm=setTimeout(()=>t.classList.remove("show"),2400)}
+
+function seed(){
+  const s1={id:nid(),name:"软软屋",avatar:""},s2={id:nid(),name:"奶油研究所",avatar:""},s3={id:nid(),name:"云朵捏捏铺",avatar:""};
+  const e11={id:nid(),shopId:s1.id,name:"第11期"},e12={id:nid(),shopId:s1.id,name:"第12期"},ew={id:nid(),shopId:s2.id,name:"冬季限定"},e3={id:nid(),shopId:s3.id,name:"第3期"};
+  const mk=(name,shop,se,status,qty,price,weight,rating,sales,note,buy,ship,arrive)=>({id:nid(),name,img:"",shopId:shop.id,seriesId:se.id,status,qty,price,weight,rating,sales,note,buyDate:buy,shipDate:ship,arriveDate:arrive,createdAt:buy||Date.now()});
+  db.shops=[s1,s2,s3];db.series=[e11,e12,ew,e3];
+  db.items=[
+    mk("粉粉桃桃博士",s1,e11,"owned",1,38,92,5,326,"手感一绝，捏完一整天心情都好了，必回购！",dayOff(30),dayOff(25),dayOff(20)),
+    mk("云朵吐司猫",s1,e11,"owned",2,45,110,4,208,"软fufu，回弹稍快",dayOff(30),dayOff(25),dayOff(19)),
+    mk("爆浆小8",s1,e11,"owned",1,29,68,4,451,"起泡爽，有点油手",dayOff(30),dayOff(24),dayOff(18)),
+    mk("蜜桃乌龙啵啵",s3,e3,"owned",3,25,80,4,512,"回购三次的快乐水同伴",dayOff(60),dayOff(55),dayOff(50)),
+    mk("焦糖布丁狗",s3,e3,"owned",1,33,90,5,289,"沉甸甸的有厚度",dayOff(45),dayOff(40),dayOff(36)),
+    mk("抹茶麻薯兔",s3,e3,"owned",1,30,85,4,141,"颜值手感都在线",dayOff(28),dayOff(22),dayOff(15)),
+    mk("透透草莓塔",s2,ew,"owned",1,42,75,5,173,"冬季限定名不虚传",dayOff(12),dayOff(9),dayOff(5)),
+    mk("奶油团子酱",s2,ew,"owned",1,36,88,3,95,"普普通通，胜在可爱",dayOff(12),dayOff(9),dayOff(5)),
+    mk("樱花千层",s1,e12,"paid",1,49,105,0,120,"首发预订，蹲发货中",dayOff(2),null,null),
+    mk("雪绒小熊",s2,ew,"shipped",1,52,96,0,66,"已发顺丰，坐等到手",dayOff(6),dayOff(3),null)
+  ];
+  db.wishlist=[
+    {id:nid(),name:"天鹅湖限定",shop:"软软屋",price:68,note:"下一期必冲！"},
+    {id:nid(),name:"柿柿如意",shop:"奶油研究所",price:45,note:"直播间蹲了好久"},
+    {id:nid(),name:"星星糖罐头",shop:"云朵捏捏铺",price:39,note:"等一个补货"}
+  ];
+}
+function load(){try{const r=localStorage.getItem(KEY);if(r)db=JSON.parse(r);else{seed();save()}}catch(e){seed()}}
+function save(){localStorage.setItem(KEY,JSON.stringify(db))}
+const getShop=id=>db.shops.find(s=>s.id===id);
+const getSeries=id=>db.series.find(s=>s.id===id);
+const shopName=id=>getShop(id)?getShop(id).name:"未知店铺";
+const shopUrl=id=>{const s=getShop(id);return(s&&s.url)?s.url:"https://weidian.com/?userid=xxx"};
+const seriesName=id=>getSeries(id)?getSeries(id).name:"";
+const fromLabel=it=>shopName(it.shopId)+" · "+seriesName(it.seriesId);
+
+/* ==================== Tab 切换 ==================== */
+function switchTab(t){
+  if(t!=="home"&&selectMode){selectMode=false;selectedIds.clear();document.getElementById("selBtn").textContent="选择";updateSelBar()}
+  if(seriesSelectMode){seriesSelectMode=false;seriesSelectedIds.clear();updateSeriesSelBar()}
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.getElementById("page-"+t).classList.add("active");
+  ({home:renderHome,shops:renderShops,set:renderSet})[t]();
+}
+
+/* ==================== 模块一：我的柜子 ==================== */
+let privacy=true;
+const fmtMoney=n=>Number(n).toLocaleString("zh-CN",{minimumFractionDigits:2,maximumFractionDigits:2});
+function renderHome(){
+  const kw=document.getElementById("homeSearch").value.trim().toLowerCase();
+  // 若已无「仅收录」单品，移除可能残留的 none 筛选，避免出现空筛选态
+  if(!db.items.some(i=>i.status==="none"))statusFilters.delete("none");
+  document.getElementById("homeAddBtn").textContent=showWish?"＋ 加心愿":"＋ 记录";
+  // 隐私总花费看板
+  const total=db.items.filter(i=>i.status!=="none").reduce((a,i)=>a+(i.price||0)*(i.qty||1),0);
+  document.getElementById("costTile").innerHTML=
+    '<div class="cost-tile glass"><div><div class="k">💰 总花费</div><div class="v">'+(privacy?"¥ ****":"¥ "+fmtMoney(total))+'</div></div><button class="eye pressable" onclick="togglePrivacy()" title="显示/隐藏金额">'+(privacy?"🙈":"👁️")+'</button></div>';
+  // 状态标签（多选）——「仅收录(none)」仅在存在该类单品时动态显示
+  const tabs=document.getElementById("statusTabs");
+  const statusEntries=Object.entries(STATUS).filter(([k])=>k!=="none"||db.items.some(i=>i.status==="none"));
+  tabs.innerHTML=statusEntries.map(([k,v])=>{
+    const n=db.items.filter(i=>i.status===k).length;
+    return '<button class="st pressable'+(statusFilters.has(k)?" on":"")+'" onclick="toggleFilter(\''+k+'\')">'+v+'<b>'+n+'</b></button>';
+  }).join("")+'<span style="flex-shrink:0;align-self:stretch;width:1px;background:rgba(244,114,182,.25);margin:4px 1px"></span>'+
+    '<button class="st pressable'+(showWish?" on":"")+'" onclick="toggleWish()">🎁 心愿单<b>'+db.wishlist.length+'</b></button>';
+  document.getElementById("filterHint").textContent=
+    showWish?"心愿单 · 种草清单":(statusFilters.size?"已选 "+statusFilters.size+" 个状态 · 可多选组合筛选":"全部捏捏（未筛选状态）");
+  const grid=document.getElementById("homeGrid"),empty=document.getElementById("homeEmpty");
+  grid.className=viewMode==="list"?"list-view":"masonry";
+  document.getElementById("viewBtn").style.display="flex";
+  grid.innerHTML="";
+  let list;
+  if(showWish){
+    list=db.wishlist.filter(w=>!kw||w.name.toLowerCase().includes(kw));
+    list.forEach(w=>{
+      const el=wishCard(w,viewMode==="list");
+      decorateCard(el,w.id,"wish");grid.appendChild(el);
+    });
+  }else{
+    list=db.items.filter(i=>(!statusFilters.size||statusFilters.has(i.status))&&(!kw||i.name.toLowerCase().includes(kw)||fromLabel(i).toLowerCase().includes(kw)));
+    list=sortList(list);
+    list.forEach(it=>{
+      const el=viewMode==="list"?listCard(it):itemCard(it,{mode:"home"});
+      decorateCard(el,it.id,"item");grid.appendChild(el);
+    });
+  }
+  empty.style.display=list.length?"none":"block";
+  updateSelBar();
+}
+function toggleFilter(k){showWish=false;statusFilters.has(k)?statusFilters.delete(k):statusFilters.add(k);renderHome()}
+function toggleWish(){showWish=!showWish;renderHome()}
+function togglePrivacy(){privacy=!privacy;renderHome()}
+function homeAdd(){showWish?openWishForm():openItemForm()}
+function sortList(list){
+  const cp=i=>perGramOf(i);
+  if(sortMode==="perGram")return list.sort((a,b)=>{const x=cp(a),y=cp(b);if(x==null)return 1;if(y==null)return -1;return x-y});
+  if(sortMode==="rating")return list.sort((a,b)=>(b.rating||0)-(a.rating||0)||(b.createdAt||0)-(a.createdAt||0));
+  return list.sort((a,b)=>(b.buyDate||b.createdAt||0)-(a.buyDate||a.createdAt||0)); // latest
+}
+function setSort(m){sortMode=m;localStorage.setItem("nn_sort",m);closeCtx();renderHome();toast("已按「"+({latest:"最新购买",perGram:"克价最低",rating:"打分最高"}[m])+"」排序")}
+function openSortSheet(){
+  openSheet('<div class="sheet-title">排序方式</div>'+
+    '<button class="'+(sortMode==="latest"?"primary":"")+'" onclick="setSort(\'latest\')">🕒 最新购买'+(sortMode==="latest"?" ✓":"")+'</button>'+
+    '<button class="'+(sortMode==="perGram"?"primary":"")+'" onclick="setSort(\'perGram\')">💰 克价最低'+(sortMode==="perGram"?" ✓":"")+'</button>'+
+    '<button class="'+(sortMode==="rating"?"primary":"")+'" onclick="setSort(\'rating\')">⭐ 我的打分最高'+(sortMode==="rating"?" ✓":"")+'</button>'+
+    '<button class="cancel" onclick="closeCtx()">取消</button>');
+}
+function toggleView(){viewMode=viewMode==="grid"?"list":"grid";localStorage.setItem("nn_view",viewMode);document.getElementById("viewBtn").textContent=viewMode==="grid"?"▦":"☰";renderHome()}
+
+/* 卡片：网格 / 列表 */
+const feelTagHTML=it=>it.handFeel?'<div class="feel-line"><span class="feel-tag">✋ '+esc(it.handFeel)+'</span></div>':'';
+/* 心愿卡片：与「我的柜子」一致的标准卡片（网格 / 列表），无图显示心愿 emoji + 首字 */
+function wishCard(w,listMode){
+  const el=document.createElement("div");el.className="card";
+  const initial=(esc(w.name||"心").slice(0,1));
+  const heartSVG='<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path d="M12 21s-7.5-4.7-9.6-9.2C.6 8.3 2.4 4.5 6.1 4.5c2.2 0 3.8 1.3 4.7 2.6.9-1.3 2.5-2.6 4.7-2.6 3.7 0 5.5 3.8 3.7 7.3C19.5 16.3 12 21 12 21z" fill="url(#hg)"/><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fb7185"/><stop offset="1" stop-color="#f9a8d4"/></linearGradient></defs></svg>';
+  const imgHtml=w.img?'<img src="'+esc(w.img)+'" alt="">':'<span class="wish-ph"><span class="wish-heart">'+heartSVG+'</span><i>'+initial+'</i></span>';
+  const price=(w.price!=null?"¥"+w.price:"—");
+  if(listMode){
+    el.innerHTML=
+      '<div class="card-img">'+imgHtml+'</div>'+
+      '<div class="card-body"><h4>'+esc(w.name)+'</h4>'+(w.shop?'<div class="from">🏬 '+esc(w.shop)+'</div>':'')+
+      '<div class="row"><span class="price">'+price+'</span></div>'+
+      (w.note?'<div class="wish-note">'+esc(w.note)+'</div>':'')+'</div>'+
+      '<div class="list-meta">💝 心愿</div>';
+  }else{
+    el.innerHTML=
+      '<div class="card-img">'+imgHtml+'<span class="status-chip">💝 心愿</span></div>'+
+      '<div class="card-body"><h4>'+esc(w.name)+'</h4>'+(w.shop?'<div class="from">🏬 '+esc(w.shop)+'</div>':'')+
+      '<div class="row"><span class="price">'+price+'</span></div>'+
+      (w.note?'<div class="wish-note">'+esc(w.note)+'</div>':'')+'</div>';
+  }
+  return el;
+}
+/* 心愿单收藏星标：以单品 id 作为心愿项 id（天然去重），渲染时据此判定空心/实心 */
+const isWished=id=>db.wishlist.some(w=>w.id===id);
+const wishStarHTML=it=>{
+  const on=isWished(it.id);
+  return '<button type="button" class="wish-star'+(on?' on':'')+'" title="'+(on?'取消收藏':'加入心愿单')+'" '+
+    'onpointerdown="event.stopPropagation()" oncontextmenu="event.stopPropagation()" '+
+    'onclick="event.stopPropagation();toggleWishStar(\''+it.id+'\',this)">'+(on?'★':'☆')+'</button>';
+};
+/* 切换收藏：仅局部更新被点的星标，避免整页重绘导致卡片入场动画重播/闪烁 */
+function toggleWishStar(id,btn){
+  const i=db.items.find(x=>x.id===id);if(!i)return;
+  const idx=db.wishlist.findIndex(w=>w.id===id);
+  if(idx>=0){
+    db.wishlist.splice(idx,1);
+    btn.classList.remove("on");btn.textContent="☆";btn.title="加入心愿单";
+    toast("已从心愿单移除");
+  }else{
+    db.wishlist.push({id:i.id,name:i.name,shop:shopName(i.shopId),series:seriesName(i.seriesId),price:num(i.price),img:i.img||"",note:i.note||"",fromItem:true});
+    btn.classList.add("on");btn.textContent="★";btn.title="取消收藏";
+    if(navigator.vibrate)navigator.vibrate(12);
+    toast("已加入心愿单 ⭐");
+  }
+  save();
+}
+function itemCard(it,opt){
+  const el=document.createElement("div");el.className="card";
+  const imgHtml=it.img?'<img src="'+esc(it.img)+'" alt="">':emojiFor(it.name);
+  const s=salesOf(it),amt=amountOf(it);
+  const salesInfo=opt.mode!=="home"?(s!=null
+    ?'<span class="sales-badge">销量 '+s+(amt!=null?' · 销售额 ¥'+amt.toFixed(2):'')+'</span>'
+    :''):'';
+  el.innerHTML=
+    '<div class="card-img">'+imgHtml+
+      (opt.mode==="home"?'<span class="status-chip">'+STATUS[it.status]+'</span><span class="qty-chip">×'+(it.qty||1)+'</span>':salesInfo)+
+      (opt.mode==="shop"?wishStarHTML(it):"")+
+    '</div><div class="card-body"><h4>'+esc(it.name)+'</h4>'+feelTagHTML(it)+'<div class="from">'+esc(fromLabel(it))+'</div>'+
+    '<div class="row"><span class="price">'+(it.price!=null?"¥"+it.price:"—")+'</span>'+rateWrapHTML(it.id,it.rating)+'</div></div>';
+  return el;
+}
+/* 单期端箱页：紧凑列表卡片（带更多文字数据：价格/克重/克价/销量/手感/期数） */
+function seriesListCard(it){
+  const el=document.createElement("div");el.className="card";
+  const imgHtml=it.img?'<img src="'+esc(it.img)+'" alt="">':emojiFor(it.name);
+  const pg=perGramOf(it);
+  el.innerHTML=
+    '<div class="card-img">'+imgHtml+wishStarHTML(it)+'</div>'+
+    '<div class="card-body"><h4>'+esc(it.name)+'</h4>'+feelTagHTML(it)+'<div class="from">'+esc(seriesName(it.seriesId))+'</div>'+
+    '<div class="row"><span class="price">'+(it.price!=null?"¥"+it.price:"—")+'</span>'+rateWrapHTML(it.id,it.rating)+'</div></div>'+
+    '<div class="s-meta">克重<br><b>'+(safeWeight(it)!=null?safeWeight(it)+"g":"—")+'</b></div>'+
+    '<div class="s-meta">克价<br><b>'+PG(pg)+'</b></div>'+
+    '<div class="s-meta">销量<br><b>'+(salesOf(it)!=null?salesOf(it):"—")+'</b></div>'+
+    '<div class="s-meta">销售额<br><b>'+(amountOf(it)!=null?"¥"+amountOf(it).toFixed(2):"—")+'</b></div>';
+  return el;
+}
+function listCard(it){
+  const el=document.createElement("div");el.className="card";
+  const imgHtml=it.img?'<img src="'+esc(it.img)+'" alt="">':emojiFor(it.name);
+  const pg=perGramOf(it);
+  el.innerHTML=
+    '<div class="card-img">'+imgHtml+'</div>'+
+    '<div class="card-body"><h4>'+esc(it.name)+'</h4><div class="from">'+esc(fromLabel(it))+'</div>'+
+    '<div class="row"><span class="price">'+(it.price!=null?"¥"+it.price:"—")+'</span>'+rateWrapHTML(it.id,it.rating)+'</div></div>'+
+    '<div class="list-meta"><b>'+STATUS[it.status]+'</b><br>×'+(it.qty||1)+' · '+(safeWeight(it)!=null?safeWeight(it)+"g":"—")+'</div>'+
+    '<div class="list-meta">克价<br><b>'+PG(pg)+'</b></div>'+
+    '<div class="list-meta">购于<br><b>'+fmtDate(it.buyDate)+'</b></div>';
+  return el;
+}
+/* 卡片交互装饰：
+   · 多选模式：纯勾选——禁用按压/长按/右键/图片放大，点击任意区域都冒泡到卡片触发 toggleSel
+   · 普通模式：点击详情 + pointerdown 按压 + 长按菜单 + 右键菜单 + 图片放大 */
+function decorateCard(el,id,type){
+  if(selectMode){
+    // ① 移除按压能力：去掉 pressable/pressing，即使全局监听也无效
+    el.classList.remove("pressable","pressing");
+    el.dataset.sid=id;                              // 供局部勾选定位
+    el.setAttribute("onclick","cardClick('"+id+"','"+type+"')");
+    el.removeAttribute("oncontextmenu");           // 禁用右键菜单
+    // ② 图片点击彻底等同卡片勾选：去掉放大/冒泡拦截，让点击统一冒泡到卡片
+    el.querySelectorAll("img").forEach(img=>{img.removeAttribute("onclick");img.style.pointerEvents="none"});
+    el.classList.add("selecting");
+    if(selectedIds.has(id))el.classList.add("picked");
+    const c=document.createElement("div");c.className="sel-check"+(selectedIds.has(id)?" on":"");c.textContent="✓";
+    c.style.pointerEvents="none";                  // 勾选框不拦截点击
+    el.prepend(c);
+    return; // 多选分支：不绑定任何 pointerdown 按压/长按
+  }
+  // ---- 普通模式 ----
+  el.classList.add("pressable");
+  el.setAttribute("onclick","cardClick('"+id+"','"+type+"')");
+  el.setAttribute("oncontextmenu","cardCtx(event,'"+id+"','"+type+"')");
+  let sx=0,sy=0;
+  el.addEventListener("pointerdown",e=>{
+    // 图片不再单独放大：与卡片其余区域一致，点击图片同样有按压/长按/详情
+    el.classList.add("pressing");
+    sx=e.clientX;sy=e.clientY;
+    clearTimeout(pressTimer);
+    pressTimer=setTimeout(()=>{
+      el.classList.remove("pressing");
+      suppressClick=true;setTimeout(()=>suppressClick=false,800);
+      if(navigator.vibrate)navigator.vibrate(18);
+      openCtx(id,type);
+    },500);
+  });
+  el.addEventListener("pointermove",e=>{if(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10)clearTimeout(pressTimer)});
+  ["pointerup","pointercancel","pointerleave"].forEach(ev=>el.addEventListener(ev,()=>{el.classList.remove("pressing");clearTimeout(pressTimer)}));
+}
+
+/* ==================== iOS 交互：点击 / 长按 / 多选 ==================== */
+let selectMode=false,selectedIds=new Set();
+let pressTimer=null,suppressClick=false,ctxId=null,ctxType="item";
+function cardClick(id,type){
+  if(suppressClick){suppressClick=false;return}
+  if(selectMode){toggleSel(id);return}
+  if(type==="wish"){openWishDetail(id);return}
+  openDetail(id);
+}
+function cardCtx(e,id,type){
+  e.preventDefault();e.stopPropagation();
+  if(selectMode)return;
+  suppressClick=true;setTimeout(()=>suppressClick=false,800);
+  openCtx(id,type);
+}
+/* 多选勾选：只局部切换被点卡片的 picked 与勾选框，绝不重绘整个列表 */
+function toggleSel(id){
+  const on=!selectedIds.has(id);
+  on?selectedIds.add(id):selectedIds.delete(id);
+  applyPickState(id,on);
+  updateSelBar();
+}
+/* 局部应用勾选态（首页/心愿共用），不改 DOM 结构、不触发入场动画 */
+function applyPickState(id,on){
+  document.querySelectorAll('.card[data-sid="'+id+'"]').forEach(el=>{
+    el.classList.toggle("picked",on);
+    const c=el.querySelector(".sel-check");
+    if(c)c.classList.toggle("on",on);
+  });
+}
+function toggleSelectMode(){
+  selectMode=!selectMode;selectedIds.clear();
+  document.getElementById("selBtn").textContent=selectMode?"选择":"选择";
+  document.querySelector(".normal-row").style.display=selectMode?"none":"flex";
+  document.getElementById("selectHeadRow").style.display=selectMode?"flex":"none";
+  renderHome();
+}
+function updateSelBar(){
+  const bar=document.getElementById("selBar");
+  document.getElementById("selCountTop").textContent=selectedIds.size;
+  bar.classList.toggle("show",selectMode);
+}
+function selectAll(){
+  const cards=[...document.querySelectorAll('#homeGrid .card[data-sid]')];
+  if(!selectedIds.size){
+    cards.forEach(el=>{selectedIds.add(el.dataset.sid);el.classList.add("picked");const c=el.querySelector(".sel-check");if(c)c.classList.add("on")});
+    toast("已全选 "+cards.length+" 项");
+  }else{
+    cards.forEach(el=>{el.classList.remove("picked");const c=el.querySelector(".sel-check");if(c)c.classList.remove("on")});
+    selectedIds.clear();toast("已取消全选");
+  }
+  updateSelBar();
+}
+function openMoveSheet(){
+  if(!selectedIds.size){toast("先勾选要移动的捏捏");return}
+  openSheet('<div class="sheet-title">移动到状态分类</div>'+
+    Object.entries(STATUS).map(([k,v])=>'<button onclick="moveSelected(\''+k+'\')">➡ '+v+'</button>').join('')+
+    '<button class="cancel" onclick="closeCtx()">取消</button>');
+}
+function moveSelected(status){
+  const n=selectedIds.size;
+  db.items.forEach(i=>{if(selectedIds.has(i.id))i.status=status});
+  save();closeCtx();selectMode=false;selectedIds.clear();
+  document.querySelector(".normal-row").style.display="flex";document.getElementById("selectHeadRow").style.display="none";
+  renderHome();toast("已将 "+n+" 项移动到「"+STATUS[status]+"」");
+}
+function deleteSelected(){
+  if(!selectedIds.size){toast("先勾选要删除的项目");return}
+  const n=selectedIds.size;
+  if(!confirm("确定删除选中的 "+n+" 项吗？删除后不可恢复。"))return;
+  if(showWish)db.wishlist=db.wishlist.filter(x=>!selectedIds.has(x.id));
+  else db.items=db.items.filter(x=>!selectedIds.has(x.id));
+  save();selectMode=false;selectedIds.clear();
+  document.querySelector(".normal-row").style.display="flex";document.getElementById("selectHeadRow").style.display="none";
+  renderHome();toast("已删除 "+n+" 项");
+}
+/* 通用 Sheet —— 每次打开彻底重置动画/transform/opacity，修复二次打开空白 bug */
+function openSheet(html){
+  const ov=document.getElementById("ctxOverlay"),sheet=document.getElementById("ctxSheet");
+  sheet.innerHTML=html;
+  sheet.style.animation="none";sheet.style.transform="translateY(50px)";sheet.style.opacity="0";
+  ov.classList.remove("show");
+  void sheet.offsetWidth; // 强制 reflow，确保动画重新挂载
+  sheet.style.animation=""; // 恢复 CSS 动画让 sheetUp 重新播放
+  ov.classList.add("show");
+}
+function openCtx(id,type){
+  ctxId=id;ctxType=type||"item";
+  const it=ctxType==="item"?db.items.find(x=>x.id===id):db.wishlist.find(x=>x.id===id);
+  let btns="";
+  if(ctxType==="item")btns='<div class="sheet-title">'+(it?esc(it.name):"捏捏")+'</div><button onclick="ctxEdit()">✏️ 编辑信息</button><button class="danger" onclick="ctxDelete()">🗑️ 删除该捏捏</button>';
+  else btns='<div class="sheet-title">'+(it?esc(it.name):"心愿")+'</div><button class="danger" onclick="ctxDelete()">🗑️ 删除该心愿</button>';
+  openSheet(btns+'<button class="cancel" onclick="closeCtx()">取消</button>');
+}
+function closeCtx(){
+  const ov=document.getElementById("ctxOverlay"),sheet=document.getElementById("ctxSheet");
+  ov.classList.remove("show");sheet.innerHTML="";sheet.style.animation="none";
+  suppressClick=false;
+}
+/* ---------- 通用图片上传（头像 / 端箱封面）：选图 → 压缩 base64 → 回调 ---------- */
+let uploadTarget=null; // {type:"shop"|"series", id}
+function pickUploadImg(type,id){uploadTarget={type,id};const el=document.getElementById("uploadImgInput");el.value="";el.click()}
+function handleUploadImg(e){
+  const f=e.target.files[0];if(!f||!uploadTarget)return;
+  const target=uploadTarget;uploadTarget=null;
+  const r=new FileReader();
+  r.onload=ev=>{const img=new Image();img.onload=()=>{
+    const MAX=560;let w=img.width,h=img.height;if(Math.max(w,h)>MAX){const k=MAX/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k)}
+    const cv=document.createElement("canvas");cv.width=w;cv.height=h;cv.getContext("2d").drawImage(img,0,0,w,h);
+    const data=cv.toDataURL("image/jpeg",.8);
+    if(target.type==="shop"){const s=getShop(target.id);if(s){s.avatar=data;data&&navigator.vibrate&&navigator.vibrate(12)}}
+    else{const se=getSeries(target.id);if(se){se.boxImage=data;data&&navigator.vibrate&&navigator.vibrate(12)}}
+    save();renderShops();toast(target.type==="shop"?"头像已更新":"端箱封面已更新");
+  };img.src=ev.target.result};
+  r.readAsDataURL(f);e.target.value="";
+}
+/* ---------- 商家长按菜单 ---------- */
+function shopCtx(e,id){
+  e.preventDefault();e.stopPropagation();
+  if(navigator.vibrate)navigator.vibrate(18);
+  openSheet('<div class="sheet-title">'+esc(shopName(id))+'</div>'+
+    '<button onclick="shopCtxAct(\'avatar\',\''+id+'\')">🖼️ 上传/修改头像</button>'+
+    '<button onclick="shopCtxAct(\'rename\',\''+id+'\')">✏️ 重命名商家</button>'+
+    '<button class="cancel" onclick="closeCtx()">取消</button>');
+}
+function shopCtxAct(act,id){
+  closeCtx();
+  if(act==="avatar"){setTimeout(()=>pickUploadImg("shop",id),180)}
+  else{const s=getShop(id);setTimeout(()=>{
+    const name=prompt("输入新的商家名称：",s?s.name:"");
+    if(name&&name.trim()){s.name=name.trim();save();renderShops();toast("商家已重命名")}
+  },180)}
+}
+/* 给商家列表项绑定长按 / 右键 */
+function decorateShopItem(el,id){
+  el.setAttribute("oncontextmenu","shopCtx(event,'"+id+"')");
+  let sx=0,sy=0,t=null;
+  el.addEventListener("pointerdown",e=>{sx=e.clientX;sy=e.clientY;clearTimeout(t);t=setTimeout(()=>{el.classList.remove("pressing");shopCtx({preventDefault(){},stopPropagation(){}},id)},500)});
+  el.addEventListener("pointermove",e=>{if(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10)clearTimeout(t)});
+  ["pointerup","pointercancel","pointerleave"].forEach(ev=>el.addEventListener(ev,()=>clearTimeout(t)));
+}
+/* ---------- 期数卡片：长按 / 右键直接唤醒系统相册/文件选择（无中间菜单） ---------- */
+function seriesCtx(e,id){
+  if(e){e.preventDefault&&e.preventDefault();e.stopPropagation&&e.stopPropagation()}
+  if(navigator.vibrate)navigator.vibrate(18);
+  pickUploadImg("series",id);
+}
+function decorateSeriesCardCtx(el,id){
+  el.setAttribute("oncontextmenu","seriesCtx(event,'"+id+"')");
+  let sx=0,sy=0,t=null;
+  el.addEventListener("pointerdown",e=>{
+    sx=e.clientX;sy=e.clientY;clearTimeout(t);
+    t=setTimeout(()=>{
+      el.classList.remove("pressing");
+      suppressClick=true;setTimeout(()=>suppressClick=false,900); // 防止松手误触发 selectSeries
+      seriesCtx(null,id);
+    },500);
+  });
+  el.addEventListener("pointermove",e=>{if(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10)clearTimeout(t)});
+  ["pointerup","pointercancel","pointerleave"].forEach(ev=>el.addEventListener(ev,()=>clearTimeout(t)));
+}
+function ctxEdit(){const id=ctxId;closeCtx();setTimeout(()=>openItemForm(id),180)}
+function ctxDelete(){
+  const id=ctxId,t=ctxType;closeCtx();
+  if(t==="wish"){
+    const w=db.wishlist.find(x=>x.id===id);
+    if(!confirm("确定删除心愿「"+(w?w.name:"")+"」吗？"))return;
+    db.wishlist=db.wishlist.filter(x=>x.id!==id);save();renderHome();toast("已删除");
+  }else{
+    const it=db.items.find(x=>x.id===id);
+    if(!confirm("确定删除捏捏「"+(it?it.name:"")+"」吗？"))return;
+    db.items=db.items.filter(x=>x.id!==id);save();renderHome();
+    if(document.querySelector("#page-shops.active"))renderShops();
+    toast("已删除");
+  }
+}
+/* 详情页店铺名 → 跳转逛商家并自动选中 */
+function jumpToShop(id){closeModal("detailOverlay");curShop=id;curSeries=null;switchTab("shops")}
+function openDetail(id){
+  const it=db.items.find(x=>x.id===id);if(!it)return;
+  const pg=perGramOf(it);
+  // 场景判定：逛商家页 = 公共数据；其余（我的柜子）= 已购订单
+  const isPublic=!!document.querySelector("#page-shops.active");
+  const cell=(k,v,price)=>'<div class="kv"><div class="k">'+k+'</div><div class="v'+(price?' price':'')+'">'+v+'</div></div>';
+  const priceV=P(num(it.price)), gramV=(safeWeight(it)!=null?safeWeight(it)+" g":"—"), pgV=PG(pg);
+  const salesV=(salesOf(it)!=null?salesOf(it):"—");
+  const amt=amountOf(it),amtV=(amt!=null?"¥"+amt.toFixed(2):"—");
+  const kvHtml=isPublic
+    ? '<div class="kv-grid"><div class="kv-col">'+cell("单价",priceV,1)+cell("克价",pgV,1)+cell("销售额",amtV,1)+'</div><div class="kv-col">'+cell("克重",gramV)+cell("销量",salesV)+'</div></div>'
+    : '<div class="kv-grid"><div class="kv-col">'+cell("单价",priceV,1)+cell("克重",gramV)+cell("克价",pgV,1)+'</div><div class="kv-col">'+cell("购买日期",fmtDate(it.buyDate))+cell("发货日期",fmtDate(it.shipDate))+cell("到手日期",fmtDate(it.arriveDate))+'</div></div>'+
+      (amt!=null?'<div class="amt-strip">💰 销售额（单价 × 销量）：<b>¥'+amt.toFixed(2)+'</b></div>':'');
+  document.getElementById("detailModal").innerHTML=
+    '<button class="d-x pressable pen" title="编辑信息" onclick="openItemForm(\''+it.id+'\')">✎</button>'+
+    '<button class="d-x pressable" title="关闭" onclick="closeModal(\'detailOverlay\')">✕</button>'+
+    '<div class="d-hero">'+(it.img?'<img src="'+esc(it.img)+'" alt="" onclick="openLightbox(this.src)">':emojiFor(it.name))+'<span class="chip" style="position:absolute;top:12px;left:12px">'+STATUS[it.status]+'</span></div>'+
+    '<h3>'+esc(it.name)+'</h3>'+
+    '<div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">🏬 <span class="shop-link" onclick="jumpToShop(\''+it.shopId+'\')" title="去逛这家店">'+esc(shopName(it.shopId))+'</span> · '+esc(seriesName(it.seriesId))+' · 购入 ×'+(it.qty||1)+'<a class="ext-link" href="'+esc(shopUrl(it.shopId))+'" target="_blank" rel="noopener" title="新标签页打开店铺">↗</a></div>'+
+    kvHtml+
+    '<div style="display:flex;align-items:center;gap:12px;margin:4px 0 12px"><span style="font-size:12px;color:var(--ink-soft)">我的打分</span>'+starsStaticHTML(it.rating||0,"lg")+'</div>'+
+    (it.note?'<div class="note-box">💬 '+esc(it.note)+'</div>':'');
+  document.getElementById("detailOverlay").classList.add("show");
+}
+/* 心愿详情弹窗：大图点击是全站唯一保留的 Lightbox 入口 */
+function openWishDetail(id){
+  const w=db.wishlist.find(x=>x.id===id);if(!w)return;
+  const heroHeart='<svg viewBox="0 0 24 24" width="120" height="120" aria-hidden="true"><path d="M12 21s-7.5-4.7-9.6-9.2C.6 8.3 2.4 4.5 6.1 4.5c2.2 0 3.8 1.3 4.7 2.6.9-1.3 2.5-2.6 4.7-2.6 3.7 0 5.5 3.8 3.7 7.3C19.5 16.3 12 21 12 21z" fill="url(#hgd)"/><defs><linearGradient id="hgd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fb7185"/><stop offset="1" stop-color="#f9a8d4"/></linearGradient></defs></svg>';
+  const hero=w.img?'<img src="'+esc(w.img)+'" alt="" title="点击查看大图" onclick="event.stopPropagation();openLightbox(this.src)">':heroHeart;
+  document.getElementById("detailModal").innerHTML=
+    '<button class="d-x pressable pen" title="编辑心愿" onclick="editWish(\''+w.id+'\')">✎</button>'+
+    '<button class="d-x pressable" title="关闭" onclick="closeModal(\'detailOverlay\')">✕</button>'+
+    '<div class="d-hero wish-hero">'+hero+'<span class="chip" style="position:absolute;top:12px;left:12px">💝 心愿</span></div>'+
+    '<h3>'+esc(w.name)+'</h3>'+
+    (w.shop?'<div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">🏬 '+esc(w.shop)+'</div>':'')+
+    '<div class="kv-grid" style="margin-top:14px"><div class="kv-col">'+
+      '<div class="kv"><div class="k">期望价格</div><div class="v price">'+(w.price!=null?"¥"+w.price:"—")+'</div></div>'+
+    '</div></div>'+
+    (w.note?'<div class="note-box">💬 '+esc(w.note)+'</div>':'');
+  document.getElementById("detailOverlay").classList.add("show");
+}
+function editWish(id){closeModal("detailOverlay");setTimeout(()=>openWishForm(id),160)}
+function deleteItem(id){
+  const it=db.items.find(x=>x.id===id);
+  if(!confirm("确定删除「"+(it?it.name:"")+"」的记录吗？"))return;
+  db.items=db.items.filter(x=>x.id!==id);save();closeModal("detailOverlay");renderHome();toast("已删除");
+}
+
+/* ==================== Lightbox 全屏预览 + 双指缩放 ==================== */
+let lbScale=1,lbDist=0;
+function openLightbox(src){
+  if(!src)return;
+  const img=document.getElementById("lbImg");img.src=src;lbScale=1;img.style.transform="scale(1)";
+  document.getElementById("lightbox").classList.add("show");
+}
+function closeLightbox(){document.getElementById("lightbox").classList.remove("show")}
+(function(){
+  const box=document.getElementById("lightbox"),img=document.getElementById("lbImg");
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  box.addEventListener("touchstart",e=>{if(e.touches.length===2){lbDist=dist(e.touches)}},{passive:true});
+  box.addEventListener("touchmove",e=>{
+    if(e.touches.length===2&&lbDist){e.preventDefault();const d=dist(e.touches);lbScale=Math.min(4,Math.max(1,lbScale*(d/lbDist)));lbDist=d;img.style.transform="scale("+lbScale+")"}
+  },{passive:false});
+  box.addEventListener("touchend",e=>{if(e.touches.length<2)lbDist=0},{passive:true});
+})();
+
+/* ==================== 模块二：逛商家 ==================== */
+function renderShops(){
+  const side=document.getElementById("shopSide");
+  const kw=document.getElementById("shopSearch").value.trim().toLowerCase();
+  side.innerHTML=db.shops.map(s=>{
+    const n=db.items.filter(i=>i.shopId===s.id).length;
+    return '<div class="shop-item pressable'+(curShop===s.id?" on":"")+'" onclick="selectShop(\''+s.id+'\')"><span class="av">'+(s.avatar?'<img src="'+esc(s.avatar)+'">':esc(s.name.slice(0,1)))+'</span>'+esc(s.name)+'<span style="margin-left:auto;font-size:11px;color:var(--ink-soft)">'+n+'</span></div>';
+  }).join("")||'<div class="shop-item pressable" onclick="openShopForm()">＋ 添加第一个商家</div>';
+  // 给每个商家项绑定长按/右键菜单（跳过"添加"占位）
+  side.querySelectorAll(".shop-item").forEach(el=>{
+    const sid=el.getAttribute("onclick");
+    if(sid&&sid.indexOf("selectShop('")===0)decorateShopItem(el,sid.slice(12,-2));
+  });
+  const main=document.getElementById("shopMain");
+  if(!curSeries&&seriesSelectMode){seriesSelectMode=false;seriesSelectedIds.clear()}
+  if(kw){seriesSelectMode=false;seriesSelectedIds.clear();renderShopSearch(kw);updateSeriesSelBar();return}
+  if(!curShop){main.innerHTML='<div class="empty"><span class="big">👈</span><p>从左侧选择一个商家<br>查看 TA 的各期系列与销量看板</p></div>';updateSeriesSelBar();return}
+  if(!curSeries){renderSeriesList();updateSeriesSelBar();return}
+  renderSeriesDetail();
+}
+function renderShopSearch(kw){
+  const hits=db.items.filter(i=>i.name.toLowerCase().includes(kw)||fromLabel(i).toLowerCase().includes(kw));
+  const main=document.getElementById("shopMain");
+  main.innerHTML='<div class="crumb"><span class="ck cur">🔍 “'+esc(kw)+'” · '+hits.length+' 个结果</span><span class="ck" onclick="clearShopSearch()">✕ 清除</span></div><div class="item-flow" id="searchFlow"></div>';
+  const flow=document.getElementById("searchFlow");
+  if(!hits.length)flow.innerHTML='<div class="empty" style="grid-column:1/-1"><p>没有匹配的捏捏～</p></div>';
+  else hits.forEach(i=>{const e=itemCard(i,{mode:"shop"});decorateCard(e,i.id,"item");flow.appendChild(e)});
+}
+function clearShopSearch(){document.getElementById("shopSearch").value="";renderShops()}
+function selectShop(id){curShop=id;curSeries=null;seriesFeelFilter="__all__";seriesSortKey="default";seriesSortDir="desc";seriesSelectMode=false;seriesSelectedIds.clear();renderShops()}
+function renderSeriesList(){
+  const s=getShop(curShop),main=document.getElementById("shopMain");
+  const ses=db.series.filter(x=>x.shopId===curShop);
+  main.innerHTML=
+    '<div class="crumb"><span class="ck cur">🏬 '+esc(s.name)+'</span><a class="ext-link" href="'+esc(shopUrl(curShop))+'" target="_blank" rel="noopener" title="新标签页打开店铺">↗</a></div>'+
+    '<div class="head-row" style="margin-bottom:16px"><h3 style="font-size:17px">各期系列</h3><span style="flex:1"></span><button class="btn btn-ghost btn-sm" onclick="openSeriesForm()">＋ 新一期</button><button class="btn btn-danger btn-sm" onclick="deleteShop(\''+curShop+'\')">🗑 删除商家</button></div>'+
+    '<div class="series-grid">'+ses.map(se=>{
+      const n=db.items.filter(i=>i.seriesId===se.id).length;
+      return '<div class="series-card pressable" onclick="selectSeries(\''+se.id+'\')"><div class="ph">'+(se.boxImage?'<img src="'+esc(se.boxImage)+'">':'📦')+'</div><div class="lab">'+esc(se.name)+'<span>'+n+' 个单品</span></div></div>';
+    }).join("")+(ses.length?"":'<div class="empty" style="grid-column:1/-1"><p>还没有期数，点「＋ 新一期」创建</p></div>')+'</div>';
+  main.querySelectorAll(".series-card").forEach(el=>{
+    const oc=el.getAttribute("onclick")||"";
+    if(oc.indexOf("selectSeries('")===0)decorateSeriesCardCtx(el,oc.slice(14,-2));
+  });
+}
+function selectSeries(id){if(suppressClick){suppressClick=false;return}curSeries=id;seriesFeelFilter="__all__";seriesSortKey="default";seriesSortDir="desc";seriesSelectMode=false;seriesSelectedIds.clear();renderShops()}
+function renderSeriesDetail(){
+  const se=getSeries(curSeries),s=getShop(curShop);
+  const allItems=db.items.filter(i=>i.seriesId===curSeries);
+  // 手感集合（动态筛选栏）
+  const feels=[...new Set(allItems.map(i=>i.handFeel).filter(Boolean))];
+  if(seriesFeelFilter!=="__all__"&&!feels.includes(seriesFeelFilter))seriesFeelFilter="__all__";
+  // 看板统计基于「筛选后的集合」：点某手感只统计该手感，点全部则统计全期
+  const statsScope=seriesFeelFilter==="__all__"?allItems:allItems.filter(i=>i.handFeel===seriesFeelFilter);
+  const totalSales=statsScope.reduce((a,i)=>a+(salesOf(i)||0),0);
+  const totalMoney=statsScope.reduce((a,i)=>a+(amountOf(i)||0),0);
+  const scopeLabel=seriesFeelFilter==="__all__"?"本期":"「"+seriesFeelFilter+"」";
+  const shown=sortSeriesItems(statsScope);
+  const sortKeyLabel={default:"排序","price":"价格","perGram":"克价","sales":"销量"}[seriesSortKey];
+  const dirLabel=seriesSortDir==="asc"?"↑":"↓";
+  const feelBar=feels.length?
+    '<div class="feel-filter"><button class="ft pressable'+(seriesFeelFilter==="__all__"?" on":"")+'" onclick="setSeriesFeel(\'__all__\')">全部</button>'+
+    feels.map(f=>'<button class="ft pressable'+(seriesFeelFilter===f?" on":"")+'" onclick="setSeriesFeel(decodeURIComponent(\''+encodeURIComponent(f)+'\'))">'+esc(f)+'</button>').join('')+
+    '<span style="margin-left:auto;align-self:center;font-size:11px;color:var(--ink-soft)">📊 看板已联动筛选</span></div>':'';
+  document.getElementById("shopMain").innerHTML=
+    '<div class="crumb"><span class="ck" onclick="curShop=null;curSeries=null;renderShops()">🏬 '+esc(s.name)+'</span><a class="ext-link" href="'+esc(shopUrl(curShop))+'" target="_blank" rel="noopener" title="新标签页打开店铺">↗</a><span class="ck cur">📦 '+esc(se.name)+'</span></div>'+
+    '<div class="head-row" style="margin-bottom:12px"><h3 style="font-size:17px">'+esc(s.name)+' · '+esc(se.name)+'</h3><span style="flex:1"></span>'+
+      '<button class="btn btn-ghost btn-sm" onclick="toggleSeriesSelectMode()">'+(seriesSelectMode?"取消":"选择")+'</button>'+
+      '<button class="btn btn-ghost btn-sm" onclick="openItemForm(null,\''+curSeries+'\')">＋ 添加单品</button>'+
+      '<button class="btn btn-danger btn-sm" onclick="deleteSeries(\''+curSeries+'\')">🗑</button></div>'+
+    '<div class="dash">'+
+      '<div class="stat"><div class="k">'+scopeLabel+'总销量</div><div class="v">'+totalSales+'<small> 件</small></div></div>'+
+      '<div class="stat"><div class="k">'+scopeLabel+'总销售额</div><div class="v"><small>¥ </small>'+totalMoney.toFixed(2)+'</div></div>'+
+      '<div class="stat"><div class="k">'+scopeLabel+'单品数</div><div class="v">'+statsScope.length+'<small> 款</small></div></div>'+
+    '</div>'+
+    '<div class="series-toolbar">'+
+      '<button class="tool-btn pressable" onclick="toggleSeriesView()">'+(seriesViewMode==="grid"?"▦ 柜子视图":"☰ 列表视图")+'</button>'+
+      '<button class="tool-btn pressable'+(seriesSortKey!=="default"?" on":"")+'" onclick="openSeriesSortSheet()">⇅ '+sortKeyLabel+'</button>'+
+      '<button class="tool-btn pressable dir-btn" onclick="toggleSeriesSortDir()" title="'+(seriesSortDir==="asc"?"当前升序，点击改降序":"当前降序，点击改升序")+'">'+dirLabel+'</button>'+
+      '<span style="flex:1"></span>'+
+      '<button class="btn btn-primary btn-sm" onclick="openSeriesImport()">📥 批量导入单品</button>'+
+    '</div>'+
+    feelBar+
+    '<div class="'+(seriesViewMode==="grid"?"item-flow":"series-list")+'" id="seriesFlow"></div>';
+  const flow=document.getElementById("seriesFlow");
+  if(!shown.length)flow.innerHTML='<div class="empty" style="grid-column:1/-1"><p>'+(allItems.length?"该筛选下暂无单品":"这一期还没有单品")+'</p></div>';
+  else shown.forEach(i=>{
+    const e=seriesViewMode==="grid"?itemCard(i,{mode:"shop"}):seriesListCard(i);
+    decorateSeriesCard(e,i.id,"item");flow.appendChild(e);
+  });
+  updateSeriesSelBar();
+}
+
+/* ---------- 单期页：排序 / 视图 / 手感筛选 ---------- */
+function sortSeriesItems(items){
+  const arr=items.slice(),key=seriesSortKey,dir=seriesSortDir;
+  if(!key||key==="default")return arr;
+  const val=i=>key==="perGram"?pgOf(i):key==="price"?num(i.price):num(i.sales);
+  return arr.sort((a,b)=>{
+    const x=val(a),y=val(b);
+    if(x==null&&y==null)return 0;
+    if(x==null)return 1;   // 无值始终排末尾
+    if(y==null)return -1;
+    return dir==="asc"?x-y:y-x;
+  });
+}
+function setSeriesSortKey(k){seriesSortKey=k;closeCtx();renderSeriesDetail();toast("已按「"+({default:"默认顺序",price:"价格",perGram:"克价",sales:"销量"}[k])+"」排序")}
+function toggleSeriesSortDir(){seriesSortDir=seriesSortDir==="asc"?"desc":"asc";renderSeriesDetail();toast("已切换为"+(seriesSortDir==="asc"?"升序 ↑":"降序 ↓"))}
+function openSeriesSortSheet(){
+  const opts=[["default","默认顺序"],["price","价格"],["perGram","克价"],["sales","销量"]];
+  openSheet('<div class="sheet-title">按什么排序</div>'+
+    opts.map(([v,l])=>'<button class="'+(seriesSortKey===v?"primary":"")+'" onclick="setSeriesSortKey(\''+v+'\')">'+l+(seriesSortKey===v?" ✓":"")+'</button>').join('')+
+    '<button class="cancel" onclick="closeCtx()">取消</button>');
+}
+function toggleSeriesView(){seriesViewMode=seriesViewMode==="grid"?"list":"grid";renderSeriesDetail()}
+function setSeriesFeel(f){seriesFeelFilter=f;renderSeriesDetail()}
+
+/* ---------- 单期页：卡片交互（多选纯勾选 / 普通点击·长按·右键·图片放大） ---------- */
+function decorateSeriesCard(el,id,type){
+  if(seriesSelectMode){
+    // 多选模式：纯勾选，禁用一切其他交互
+    el.classList.remove("pressable","pressing");
+    el.dataset.sid=id;                              // 供局部勾选定位
+    el.setAttribute("onclick","seriesCardClick('"+id+"')");
+    el.removeAttribute("oncontextmenu");
+    el.querySelectorAll("img").forEach(img=>{img.removeAttribute("onclick");img.style.pointerEvents="none"}); // 图片点击冒泡→勾选
+    el.classList.add("selecting");
+    if(seriesSelectedIds.has(id))el.classList.add("picked");
+    const c=document.createElement("div");c.className="sel-check"+(seriesSelectedIds.has(id)?" on":"");c.textContent="✓";
+    c.style.pointerEvents="none";
+    el.prepend(c);
+    return;
+  }
+  // ---- 普通模式 ----
+  el.classList.add("pressable");
+  el.setAttribute("onclick","seriesCardClick('"+id+"')");
+  el.setAttribute("oncontextmenu","seriesCardCtx(event,'"+id+"')");
+  let sx=0,sy=0;
+  el.addEventListener("pointerdown",e=>{
+    // 图片不再单独放大：与卡片其余区域一致
+    el.classList.add("pressing");sx=e.clientX;sy=e.clientY;
+    clearTimeout(pressTimer);
+    pressTimer=setTimeout(()=>{
+      el.classList.remove("pressing");suppressClick=true;setTimeout(()=>suppressClick=false,800);
+      if(navigator.vibrate)navigator.vibrate(18);openCtx(id,type||"item");
+    },500);
+  });
+  el.addEventListener("pointermove",e=>{if(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10)clearTimeout(pressTimer)});
+  ["pointerup","pointercancel","pointerleave"].forEach(ev=>el.addEventListener(ev,()=>{el.classList.remove("pressing");clearTimeout(pressTimer)}));
+}
+function seriesCardClick(id){if(suppressClick){suppressClick=false;return}if(seriesSelectMode){toggleSeriesSel(id);return}openDetail(id)}
+function seriesCardCtx(e,id){e.preventDefault();e.stopPropagation();if(seriesSelectMode)return;suppressClick=true;setTimeout(()=>suppressClick=false,800);openCtx(id,"item")}
+/* 单期页多选：同样只局部切换，不重绘列表 */
+function toggleSeriesSel(id){
+  const on=!seriesSelectedIds.has(id);
+  on?seriesSelectedIds.add(id):seriesSelectedIds.delete(id);
+  document.querySelectorAll('#seriesFlow .card[data-sid="'+id+'"]').forEach(el=>{
+    el.classList.toggle("picked",on);
+    const c=el.querySelector(".sel-check");
+    if(c)c.classList.toggle("on",on);
+  });
+  updateSeriesSelBar();
+}
+function toggleSeriesSelectMode(){seriesSelectMode=!seriesSelectMode;seriesSelectedIds.clear();renderSeriesDetail()}
+function seriesSelectAll(){
+  const cards=[...document.querySelectorAll('#seriesFlow .card[data-sid]')];
+  if(!seriesSelectedIds.size){
+    cards.forEach(el=>{seriesSelectedIds.add(el.dataset.sid);el.classList.add("picked");const c=el.querySelector(".sel-check");if(c)c.classList.add("on")});
+    toast("已全选 "+cards.length+" 项");
+  }else{
+    cards.forEach(el=>{el.classList.remove("picked");const c=el.querySelector(".sel-check");if(c)c.classList.remove("on")});
+    seriesSelectedIds.clear();toast("已取消全选");
+  }
+  updateSeriesSelBar();
+}
+function updateSeriesSelBar(){document.getElementById("seriesSelBar").classList.toggle("show",seriesSelectMode)}
+
+/* ---------- 单期页：批量删除 ---------- */
+function seriesDeleteSelected(){
+  if(!seriesSelectedIds.size){toast("先勾选要删除的单品");return}
+  const n=seriesSelectedIds.size;
+  if(!confirm("确定删除选中的 "+n+" 个单品吗？删除后不可恢复。"))return;
+  db.items=db.items.filter(x=>!seriesSelectedIds.has(x.id));
+  save();seriesSelectMode=false;seriesSelectedIds.clear();renderShops();toast("已删除 "+n+" 个单品");
+}
+/* ---------- 单期页：批量编辑（仅公共字段：期数 / 手感） ---------- */
+function openSeriesBatchEdit(){
+  if(!seriesSelectedIds.size){toast("先勾选要编辑的单品");return}
+  const seOpts=db.series.map(se=>'<option value="'+se.id+'">'+esc(shopName(se.shopId))+' · '+esc(se.name)+'</option>').join("");
+  formStart("✏️ 批量编辑（"+seriesSelectedIds.size+" 项）",
+    '<div class="form-row"><label>所属期数 / 端箱（不选则不修改）</label><select id="fBatchSeries"><option value="">— 不修改 —</option>'+seOpts+'</select></div>'+
+    '<div class="form-row"><label>手感（填写则统一设置，留空则不修改）</label><input type="text" id="fBatchFeel" placeholder="例：厚奶 / 阻力大"></div>'+
+    '<div class="form-row"><div style="font-size:11px;color:var(--ink-soft);line-height:1.6">⚠️ 批量编辑仅修改公共字段（期数 / 手感），不会改动单价、克重、克价、销量等单品独有数据。</div></div>',
+    "saveSeriesBatchEdit");
+}
+function saveSeriesBatchEdit(){
+  const seId=document.getElementById("fBatchSeries").value;
+  const feel=document.getElementById("fBatchFeel").value.trim();
+  let changed=0;
+  seriesSelectedIds.forEach(id=>{
+    const it=db.items.find(x=>x.id===id);if(!it)return;
+    if(seId){const se=getSeries(seId);it.seriesId=seId;it.shopId=se?se.shopId:it.shopId}
+    if(feel)it.handFeel=feel;
+    changed++;
+  });
+  save();closeModal("formOverlay");seriesSelectMode=false;seriesSelectedIds.clear();
+  renderShops();toast("已批量更新 "+changed+" 项");
+}
+
+/* ==================== 智能期数识别（批量导入核心） ==================== */
+/* 清洗名称：合并多余空白与换行，去首尾空格 */
+const cleanName=v=>String(v??"").replace(/\s+/g," ").trim();
+/* 从名称提取期数标识：优先编号式（10.09期 / 第11期 / 12端箱），其次纯「端箱」，最后字段兜底 */
+function detectSeriesName(name,seriesNameField){
+  const s=cleanName(name);
+  const m=s.match(/(?:第\s*)?(\d{1,2}(?:[.\-]\d{1,2})?)\s*(?:期|端箱)/);
+  if(m){const num=m[1];return /[.\-]/.test(num)?num+"期":"第"+num+"期"}
+  if(/端箱/.test(s))return "端箱";
+  return cleanName(seriesNameField)||null;
+}
+/* 按识别出的期数分组；未识别出的单品单独归集 */
+function groupBySeries(items){
+  const map=new Map(),unmatched=[];
+  (items||[]).forEach(it=>{
+    const n=detectSeriesName(it.name,it.seriesName);
+    if(!n){unmatched.push(it);return}
+    if(!map.has(n))map.set(n,[]);
+    map.get(n).push(it);
+  });
+  return{groups:[...map.entries()].map(([name,items])=>({name,items})),unmatched};
+}
+/* 端箱封面自动绑定：每期取第一条有图单品，复制为 boxImage（不覆盖已有封面） */
+function bindBoxImages(items){
+  const done=new Set();
+  (items||[]).forEach(it=>{
+    if(!it.img||!it.seriesId||done.has(it.seriesId))return;
+    const se=getSeries(it.seriesId);
+    if(se&&!se.boxImage){se.boxImage=it.img;done.add(it.seriesId)}
+  });
+}
+/* ---------- 单期页：批量导入单品 ---------- */
+function openSeriesImport(){
+  document.getElementById("formModal").innerHTML=
+    '<h3>📥 批量导入单品</h3>'+
+    '<div class="form-row"><label>当前批次公共字段（自动带入，无需填写）</label><div class="glass" style="padding:10px 14px;font-size:12.5px;color:var(--ink-soft)">🏬 '+esc(shopName(curShop))+' &nbsp;·&nbsp; 📦 '+esc(seriesName(curSeries))+'<br><span style="color:var(--pink-deep)">💡 若名称含期数标识（如 10.09期），将自动建期并归类，无需提前选期数</span></div></div>'+
+    '<div class="form-row"><label>粘贴数据（JSON 数组 或 纯文本，每行一条）</label><textarea id="fBatchText" style="min-height:150px" placeholder=\'纯文本示例（用 | 分隔）：&#10;粉粉桃桃博士 | 38 | 92 | 0.41 | 326 | https://...&#10;名称 | 价格 | 克重 | 克价 | 销量 | 图片链接&#10;&#10;JSON 示例：[{"name":"云朵吐司","price":45,"weight":110,"克价":0.41,"sales":208,"img":"..."}]\'></textarea></div>'+
+    '<div class="form-row"><label>本批次公共手感（选填，留空则不添加标签）</label><input type="text" id="fBatchFeel" placeholder="例：厚奶 / 阻力大"></div>'+
+    '<div class="modal-actions"><button class="btn btn-ghost btn-sm" onclick="closeModal(\'formOverlay\')">取消</button><button class="btn btn-primary btn-sm" onclick="doSeriesImport()">✨ 自动解析并生成</button></div>';
+  document.getElementById("formOverlay").classList.add("show");
+}
+/* 解析：只读取单品自身字段，绝不篡改/覆盖差异化的价格/克重/克价/销量 */
+function parseSeriesImport(text,feel){
+  text=(text||"").trim();const ok=[],ignored=[];
+  if(!text)return{ok,ignored};
+  let rows=null;
+  try{
+    let j=JSON.parse(text);
+    if(!Array.isArray(j)&&j&&typeof j==="object")j=j.items||j.products||j.data||[];
+    if(Array.isArray(j))rows=j.map(o=>(o&&typeof o==="object")?o:{});
+  }catch(e){rows=null}
+  if(!rows){
+    rows=[];
+    text.split(/\r?\n/).forEach(line=>{
+      if(!line.trim())return;
+      const c=line.indexOf("\t")>=0?line.split("\t"):(line.indexOf("|")>=0?line.split("|"):line.split(/[,，]/));
+      rows.push({name:c[0],price:c[1],weight:c[2],克价:c[3],sales:c[4],img:c[5]});
+    });
+  }
+  rows.forEach(r=>{
+    const name=cleanName(r.name??r.名称??r.品名);
+    if(!name){ignored.push(r);return}
+    const rawGram=r.pricePerGram??r.克价??r.客价??r["克价(元/g)"];
+    // 销量兜底链：sales → sold → 销量 → 已售 → stock（库存兜底）；parseInt 兼容带引号数字
+    const salesRaw=r.sales??r.sold??r.销量??r.已售??r.stock??r.库存;
+    const o={id:nid(),name,shopId:curShop,seriesId:curSeries,status:"none",qty:1,rating:0,note:"",
+      price:num(r.price??r.价格??r.单价),weight:num(r.weight??r.克重??r.重量),
+      pricePerGram:num(rawGram),sales:parseSales(salesRaw),
+      img:String(r.img??r.image??r.imgUrl??r.图片??r.图片链接??"").trim(),createdAt:Date.now()};
+    if(feel)o.handFeel=feel;
+    ok.push(o);
+  });
+  // 调试：打印解析出的第一条数据
+  console.log("%c[捏捏柜·单期导入] 成功 "+ok.length+" 条，忽略 "+ignored.length+" 条；第一条：","color:#7c4dff;font-weight:bold",ok[0]||null);
+  return{ok,ignored};
+}
+function doSeriesImport(){
+  const text=document.getElementById("fBatchText").value;
+  const feel=document.getElementById("fBatchFeel").value.trim();
+  const {ok,ignored}=parseSeriesImport(text,feel);
+  if(!ok.length){toast("没有可导入的数据，请检查格式（名称必填）");return}
+  const {groups,unmatched}=groupBySeries(ok);
+  if(groups.length){
+    // 识别到期数：自动在对应商家下建期并归类，同时绑定端箱封面
+    let created=0;const shopV=shopName(curShop);
+    groups.forEach(g=>{
+      let se=db.series.find(s=>s.shopId===curShop&&s.name===g.name);
+      if(!se){se={id:nid(),shopId:curShop,name:g.name};db.series.push(se);created++}
+      g.items.forEach(it=>{it.shopId=curShop;it.seriesId=se.id;it.shopName=shopV;it.seriesName=se.name});
+    });
+    if(unmatched.length){
+      let se=getSeries(curSeries);
+      if(!se||se.shopId!==curShop)se=db.series.find(s=>s.shopId===curShop&&s.name==="未分期");
+      if(!se){se={id:nid(),shopId:curShop,name:"未分期"};db.series.push(se);created++}
+      unmatched.forEach(it=>{it.shopId=curShop;it.seriesId=se.id;it.shopName=shopV;it.seriesName=se.name});
+    }
+    bindBoxImages(ok);
+    ok.forEach(o=>db.items.push(o));
+    save();closeModal("formOverlay");renderShops();
+    toast("智能识别 "+groups.length+" 个期数"+(created?"（新建 "+created+" 个）":"")+"，导入 "+ok.length+" 条");
+    return;
+  }
+  // 未识别到期数：维持当前期数
+  ok.forEach(o=>{o.shopId=curShop;o.seriesId=curSeries;o.shopName=shopName(curShop);o.seriesName=seriesName(curSeries)});
+  bindBoxImages(ok);
+  ok.forEach(o=>db.items.push(o));
+  save();closeModal("formOverlay");renderShops();
+  toast("成功导入 "+ok.length+" 条"+(ignored.length?"，忽略 "+ignored.length+" 条异常数据":""));
+}
+function deleteShop(id){
+  const s=getShop(id);if(!confirm("删除商家「"+s.name+"」及其全部期数与单品？"))return;
+  db.shops=db.shops.filter(x=>x.id!==id);db.series=db.series.filter(x=>x.shopId!==id);db.items=db.items.filter(i=>i.shopId!==id);
+  if(curShop===id){curShop=null;curSeries=null}save();renderShops();toast("商家已删除");
+}
+function deleteSeries(id){
+  const se=getSeries(id);if(!confirm("删除「"+se.name+"」整期及其中全部单品？"))return;
+  db.series=db.series.filter(x=>x.id!==id);db.items=db.items.filter(i=>i.seriesId!==id);
+  if(curSeries===id)curSeries=null;save();renderShops();toast("期数已删除");
+}
+
+/* ==================== 设置 ==================== */
+function renderSet(){
+  document.getElementById("setBody").innerHTML=
+    '<div class="set-group glass"><h3>📦 数据备份</h3><div class="d">导出全部数据为 JSON 文件；导入会与现有数据合并，名称+店铺+期数完全一致的条目会提示是否覆盖。</div><div class="btns"><button class="btn btn-primary btn-sm" onclick="exportData()">⬆ 导出 JSON 备份</button><button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'impFile\').click()">⬇ 导入 JSON 恢复</button><input type="file" id="impFile" class="hidden-input" accept=".json,.js,.txt" onchange="importData(event)"></div></div>'+
+    '<div class="set-group glass"><h3>📋 批量导入数据</h3><div class="d">自动从单品名称识别期数（如 10.09期 / 第11期 / 端箱），识别到就自动建期、归类、用首图作端箱封面；<b>识别不到才需手动选择期数</b>。确认后才会写入。解析接口：window.parseLegacyData(text)。</div><div class="btns"><button class="btn btn-ghost btn-sm" onclick="openClipboardImport()">📋 批量导入数据（智能识别期数）</button></div></div>'+
+    '<div class="set-group glass"><h3>✨ 示例数据</h3><div class="d">数据被清空后，可随时重新载入一套示例数据预览效果。</div><div class="btns"><button class="btn btn-ghost btn-sm" onclick="loadMock()">载入示例数据</button></div></div>'+
+    '<div class="set-group glass"><h3>⚠️ 危险操作</h3><div class="d">一键清空本地全部数据，不可恢复，建议先导出备份。</div><div class="btns"><button class="btn btn-danger btn-sm" onclick="clearAll()">🗑 一键清空所有数据</button></div></div>'+
+    '<div class="set-group glass"><h3>📊 当前数据</h3><div class="d">捏捏记录 '+db.items.length+' 条 · 商家 '+db.shops.length+' 家 · 期数 '+db.series.length+' 个 · 心愿 '+db.wishlist.length+' 条<br>存储位置：浏览器 LocalStorage（本机）</div></div>';
+}
+function exportData(){
+  const blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"}),a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download="赛博捏捏柜备份_"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(a.href);toast("备份已导出");
+}
+/* 旧脚本数据解析（精准兼容微店抓取脚本）；silent=true 供实时预览静默调用 */
+function parseLegacyItems(text,silent){
+  if(!text||!text.trim()) throw new Error("粘贴的内容为空");
+  let raw=null;
+  try {
+    raw = JSON.parse(text);
+  } catch(e) {
+    throw new Error("格式错误：请确保完整复制了脚本里的 JSON 数据（带方括号）");
+  }
+  if(!Array.isArray(raw)) {
+    if(Array.isArray(raw.items)) raw=raw.items;
+    else if(Array.isArray(raw.products)) raw=raw.products;
+    else throw new Error("解析失败：识别不到商品列表（应为 JSON 数组或含 items 的对象）");
+  }
+  const items=[],ignored=[];
+  raw.forEach(it=>{
+    if(!it||typeof it!=="object"){ignored.push(it);return}
+    const name=cleanName(it.name||it.title||it["名称"]);
+    if(!name){ignored.push(it);return}
+    // 销量兜底链：sales → sold → 销量 → 已售 → stock（库存兜底）；parseInt 兼容带引号数字
+    const salesRaw=it.sales??it.sold??it["销量"]??it["已售"]??it.stock??it["库存"];
+    items.push({
+      id:nid(), name,
+      seriesName:cleanName(it.seriesName??it.series??it["期数"]??it["端箱"]),
+      price:num(it.price??it["价格"]??it["单价"]),
+      weight:num(it.weight??it["克重"]??it["重量"]),
+      unitPrice:num(it.unitPrice??it["克价"]??it["客价"]),
+      img:String(it.imgUrl||it.img||it["图片"]||"").trim(),
+      sales:parseSales(salesRaw),
+      status:"none",qty:1,rating:0,note:"",createdAt:Date.now()
+    });
+  });
+  if(!silent)console.log("%c[捏捏柜·旧脚本解析] 共 "+items.length+" 条，忽略 "+ignored.length+" 条；第一条：","color:#e91e8c;font-weight:bold",items[0]||null);
+  return {items,ignored};
+}
+window.parseLegacyData=function(text){
+  const r=parseLegacyItems(text);
+  return {...r,shops:[],series:[],wishlist:[]};
+};
+/* 批量导入面板：选择商家 → 选择/新建期数 → 手感选填 → 粘贴数据 → 确认导入 */
+let legacyPrefill="";
+function openClipboardImport(){
+  legacyPrefill="";
+  let shown=false;
+  const show=()=>{if(shown)return;shown=true;showLegacyPanel()};
+  if(navigator.clipboard&&navigator.clipboard.readText){
+    navigator.clipboard.readText().then(t=>{legacyPrefill=t&&t.trim()?t:"";show()}).catch(show);
+    setTimeout(show,600); // 剪贴板读取挂起/无权限时，保证面板仍会弹出
+  }else show();
+}
+/* 实时预览：粘贴数据后即时显示识别到的期数分组 */
+function previewLegacySeries(){
+  const box=document.getElementById("lgDetect");if(!box)return;
+  const text=(document.getElementById("fLegacy")?.value||"").trim();
+  if(!text){box.innerHTML="";return}
+  let r;try{r=parseLegacyItems(text,true)}catch(e){box.innerHTML='<span style="color:#e11d48">⚠ '+esc(e.message)+'</span>';return}
+  const {groups,unmatched}=groupBySeries(r.items);
+  if(!groups.length){box.innerHTML='<span style="color:#be5b95">🔎 未识别到期数特征，导入时需在上方手动选择/新建期数。</span>';return}
+  box.innerHTML='<b style="color:var(--pink-deep)">🔎 识别到 '+groups.length+' 个期数：</b><br>'+
+    groups.map(g=>'📦 <b>'+esc(g.name)+'</b> · '+g.items.length+' 款'+(g.items.some(i=>i.img)?' · 可用首图作封面':'')).join('<br>')+
+    (unmatched.length?'<br><span style="color:var(--ink-soft)">其余 '+unmatched.length+' 款未识别，将归入手动指定期数或「未分期」</span>':'');
+}
+function showLegacyPanel(){
+  const shopOpts=db.shops.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join("");
+  document.getElementById("formModal").innerHTML=
+    '<h3>📥 批量导入数据（智能识别期数）</h3>'+
+    '<div class="d" style="font-size:12px;color:var(--ink-soft);margin:-6px 0 14px;line-height:1.6">粘贴数据后会自动从单品名称识别期数（如 <b>10.09期</b>、<b>第11期</b>、<b>端箱</b>），识别到就自动建期并归类；<b>识别不到时才需手动选择期数</b>。只有点「确认导入」才会写入。</div>'+
+    '<div class="form-row"><label>a. 选择商家 *（或新建）</label><select id="lgShop"><option value="">— 请选择商家 —</option>'+shopOpts+'<option value="__new__">＋ 新建商家…</option></select>'+
+      '<input type="text" id="lgNewShop" placeholder="选择「＋ 新建商家」后在此输入新商家名" style="margin-top:8px;display:none"></div>'+
+    '<div class="form-row"><label>b. 期数（可选 · 数据无期数特征时才需填写）</label><select id="lgSeries"><option value="">— 自动识别，无需选择 —</option></select>'+
+      '<input type="text" id="lgNewSeries" placeholder="或手动输入新期数名，例：10.09期（留空则用上方选择）" style="margin-top:8px"></div>'+
+    '<div class="form-row"><label>c. 本批次公共手感（选填）</label><input type="text" id="lgFeel" placeholder="例：厚奶 / 阻力大，留空则不添加标签"></div>'+
+    '<div class="form-row"><label>d. 粘贴数据（微店脚本导出的 JSON 数组）*</label><textarea id="fLegacy" oninput="previewLegacySeries()" style="min-height:150px" placeholder=\'[{"name":"10.09期 桃桃","price":38,"sales":326,"img":"..."},{"name":"10.15期 团子","price":45,"sales":208,"img":"..."}]\'>'+esc(legacyPrefill)+'</textarea></div>'+
+    '<div id="lgDetect" style="font-size:12px;color:var(--ink-soft);line-height:1.7;margin:-4px 0 12px;padding:9px 12px;border-radius:12px;background:rgba(249,168,212,.08);min-height:1px"></div>'+
+    '<div class="modal-actions"><button class="btn btn-ghost btn-sm" onclick="closeModal(\'formOverlay\')">取消</button><button class="btn btn-primary btn-sm" onclick="applyPaste()">✓ 确认导入</button></div>';
+  document.getElementById("formOverlay").classList.add("show");
+  // 若当前正浏览某商家，预选它并联动期数
+  if(curShop&&db.shops.some(s=>s.id===curShop)){
+    document.getElementById("lgShop").value=curShop;refreshLegacySeries();
+    if(curSeries&&db.series.some(s=>s.id===curSeries))document.getElementById("lgSeries").value=curSeries;
+  }
+  document.getElementById("lgShop").addEventListener("change",onLegacyShopChange);
+  previewLegacySeries(); // 剪贴板预填数据打开时即显示识别结果
+}
+function onLegacyShopChange(){
+  const v=document.getElementById("lgShop").value;
+  document.getElementById("lgNewShop").style.display=(v==="__new__")?"block":"none";
+  refreshLegacySeries();
+}
+function refreshLegacySeries(){
+  const shopId=document.getElementById("lgShop").value;
+  const sel=document.getElementById("lgSeries");
+  const list=shopId&&shopId!=="__new__"?db.series.filter(s=>s.shopId===shopId):[];
+  sel.innerHTML='<option value="">— 请选择期数 —</option>'+list.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join("");
+}
+function applyPaste(){
+  let shopId=document.getElementById("lgShop").value;
+  if(!shopId){toast("请先选择商家");return}
+  const text=document.getElementById("fLegacy").value;
+  let raw;try{raw=parseLegacyItems(text)}catch(e){toast("解析失败："+e.message);return}
+  if(!raw.items.length){toast("没有可导入的数据，请检查格式（名称必填）");return}
+  // 新建商家：若选了「＋ 新建商家」，用输入框的名字创建（同名则复用），本批商品关联它
+  if(shopId==="__new__"){
+    const ns=document.getElementById("lgNewShop").value.trim();
+    if(!ns){toast("请填写新商家名称");return}
+    const exist=db.shops.find(s=>s.name===ns);
+    if(exist)shopId=exist.id;
+    else{shopId=nid();db.shops.push({id:shopId,name:ns,url:"",avatar:""})}
+  }
+  const feel=document.getElementById("lgFeel").value.trim();
+  const shopV=shopName(shopId);
+  const bind=(it,se)=>{it.shopId=shopId;it.seriesId=se.id;it.shopName=shopV;it.seriesName=se.name;if(feel)it.handFeel=feel};
+  const {groups,unmatched}=groupBySeries(raw.items);
+  if(groups.length){
+    // 智能识别：为每个期数复用同名期或新建，单品分别归入对应期数
+    let created=0;
+    groups.forEach(g=>{
+      let se=db.series.find(s=>s.shopId===shopId&&s.name===g.name);
+      if(!se){se={id:nid(),shopId,name:g.name};db.series.push(se);created++}
+      g.items.forEach(it=>bind(it,se));
+    });
+    if(unmatched.length){
+      // 未识别到期的单品：优先用户手动指定，否则归「未分期」
+      let se=null;
+      const newName=document.getElementById("lgNewSeries").value.trim();
+      const selId=document.getElementById("lgSeries").value;
+      if(newName){
+        se=db.series.find(s=>s.shopId===shopId&&s.name===newName);
+        if(!se){se={id:nid(),shopId,name:newName};db.series.push(se);created++}
+      }else if(selId){se=db.series.find(s=>s.id===selId&&s.shopId===shopId)}
+      if(!se){se=db.series.find(s=>s.shopId===shopId&&s.name==="未分期");if(!se){se={id:nid(),shopId,name:"未分期"};db.series.push(se);created++}}
+      unmatched.forEach(it=>bind(it,se));
+    }
+    bindBoxImages(raw.items); // 每期取首张有图单品复制为端箱封面
+    closeModal("formOverlay");
+    applyLegacy(raw,raw.ignored.length,"智能识别 "+groups.length+" 期（新建 "+created+" 个）");
+    return;
+  }
+  // 未识别到期数：退回手动选择/新建
+  let seriesId=document.getElementById("lgSeries").value;
+  const newName=document.getElementById("lgNewSeries").value.trim();
+  if(newName){
+    const exist=db.series.find(s=>s.shopId===shopId&&s.name===newName);
+    if(exist)seriesId=exist.id;
+    else{seriesId=nid();db.series.push({id:seriesId,shopId,name:newName})}
+  }
+  if(!seriesId){toast("数据中未识别到期数，请选择期数或输入新期数名");return}
+  const se=getSeries(seriesId);
+  raw.items.forEach(it=>bind(it,se));
+  bindBoxImages(raw.items);
+  closeModal("formOverlay");
+  applyLegacy(raw,raw.ignored.length);
+}
+function applyLegacy(raw,ignored,prefix){
+  const res=mergeData(raw);
+  save();renderSet();
+  toast((prefix?prefix+" · ":"")+"成功导入 "+res.added+" 条"+(ignored?"，忽略 "+ignored+" 条异常数据":"")+(res.updated?" · 覆盖 "+res.updated+" 条":""));
+}
+/* 合并数据 + 去重确认（名称+店铺+期数完全一致 → 询问覆盖） */
+function mergeData(raw){
+  let added=0,updated=0;
+  (raw.shops||[]).forEach(s=>{if(!db.shops.some(x=>x.name===s.name)){db.shops.push({...s,id:s.id||nid()});added++}});
+  (raw.series||[]).forEach(x=>{
+    let shopId=x.shopId;
+    const local=db.shops.find(s=>s.id===shopId)||db.shops.find(s=>s.name===(x.shopName||getShop(x.shopId)?.name));
+    if(local)shopId=local.id;
+    if(!db.series.some(y=>y.shopId===shopId&&y.name===x.name)){db.series.push({...x,shopId,id:x.id||nid()});added++}
+  });
+  (raw.items||[]).forEach(i=>{
+    let shopId=i.shopId,seriesId=i.seriesId;
+    const localShop=db.shops.find(s=>s.id===shopId)||db.shops.find(s=>s.name===i.shopName);
+    if(localShop)shopId=localShop.id;
+    const localSe=db.series.find(y=>y.id===seriesId)||db.series.find(y=>y.shopId===shopId&&y.name===(i.seriesName||getSeries(i.seriesId)?.name));
+    if(localSe)seriesId=localSe.id;
+    const dup=db.items.find(x=>x.name===i.name&&x.shopId===shopId&&x.seriesId===seriesId);
+    const obj={...i,shopId,seriesId};
+    if(dup){if(confirm("该捏捏似乎已经录入过了，是否覆盖更新？\n「"+i.name+"」")){
+      // 保留本地已有的购买状态：导入/抓取默认 none，但不能把已购单品覆盖回「仅收录」
+      const keepStatus=(dup.status&&dup.status!=="none")?dup.status:obj.status;
+      Object.assign(dup,obj,{id:dup.id,status:keepStatus,createdAt:dup.createdAt||i.createdAt||Date.now()});updated++
+    }}
+    else{db.items.push({id:i.id||nid(),...obj,createdAt:i.createdAt||Date.now()});added++}
+  });
+  (raw.wishlist||[]).forEach(w=>{if(!db.wishlist.some(y=>y.name===w.name)){db.wishlist.push({...w,id:w.id||nid()});added++}});
+  return{added,updated};
+}
+function importData(e){
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    let raw;try{raw=JSON.parse(ev.target.result)}catch(err){const t=ev.target.result,a=t.indexOf("{"),b=t.lastIndexOf("}");try{raw=JSON.parse(t.slice(a,b+1))}catch(_){toast("导入失败：不是有效 JSON");e.target.value="";return}}
+    if(!raw||typeof raw!=="object"){toast("导入失败");e.target.value="";return}
+    if(confirm("导入将与现有数据合并（完全一致的条目会提示覆盖），确定吗？")){
+      const res=mergeData(raw);save();renderSet();toast("导入完成：新增 "+res.added+" 条"+(res.updated?" · 覆盖 "+res.updated+" 条":""));
+    }
+    e.target.value="";
+  };
+  r.readAsText(f);
+}
+function clearAll(){
+  if(!confirm("确定清空全部数据吗？此操作不可恢复！"))return;
+  if(!confirm("再次确认：真的要清空吗？（建议先导出备份）"))return;
+  db={items:[],shops:[],series:[],wishlist:[]};save();renderSet();toast("已全部清空");
+}
+function loadMock(){seed();save();toast("示例数据已载入");switchTab("home")}
+
+/* ==================== 表单 ==================== */
+function formStart(title,body,fn){
+  document.getElementById("formModal").innerHTML='<h3>'+title+'</h3>'+body+'<div class="modal-actions"><button class="btn btn-ghost btn-sm" onclick="closeModal(\'formOverlay\')">取消</button><button class="btn btn-primary btn-sm" onclick="'+fn+'()">保存</button></div>';
+  document.getElementById("formOverlay").classList.add("show");
+}
+function openShopForm(id){
+  const s=id?getShop(id):null;
+  formStart(s?"✏️ 编辑商家":"🏪 新建商家",
+    '<div class="form-row"><label>商家名称 *</label><input type="text" id="fShopName" value="'+esc(s?s.name:"")+'" placeholder="例：软软屋"></div>'+
+    '<div class="form-row"><label>店铺链接（微店等，可选，用于 ↗ 外链跳转）</label><input type="text" id="fShopUrl" value="'+esc(s?s.url||"":"")+'" placeholder="https://weidian.com/?userid=xxx"></div>',"saveShop");
+  document.getElementById("formModal").dataset.id=id||"";
+}
+function saveShop(){
+  const n=document.getElementById("fShopName").value.trim();if(!n){toast("请输入商家名称");return}
+  const url=document.getElementById("fShopUrl").value.trim();
+  const id=document.getElementById("formModal").dataset.id;
+  if(id){const s=getShop(id);s.name=n;s.url=url;toast("商家已更新")}
+  else{db.shops.push({id:nid(),name:n,url,avatar:""});toast("商家已添加")}
+  save();closeModal("formOverlay");renderShops();
+}
+function openSeriesForm(){
+  if(!curShop){toast("请先选择商家");return}
+  formStart("📦 新建期数",'<div class="form-row"><label>期数名称 *</label><input type="text" id="fSeName" placeholder="例：第12期"></div>',"saveSeries");
+}
+function saveSeries(){
+  const n=document.getElementById("fSeName").value.trim();if(!n){toast("请输入期数名称");return}
+  db.series.push({id:nid(),shopId:curShop,name:n});save();closeModal("formOverlay");renderShops();toast("期数已创建");
+}
+function openItemForm(id,preSeries){
+  const it=id?db.items.find(x=>x.id===id):null;
+  pickedStars=it?(it.rating||0):0;formImages.img=it?it.img||"":"";
+  const seOpts=db.series.map(se=>'<option value="'+se.id+'"'+((it?it.seriesId:preSeries)===se.id?" selected":"")+'>'+esc(shopName(se.shopId))+' · '+esc(se.name)+'</option>').join("");
+  // 新建默认状态：逛商家录入（带 preSeries）→ none 仅收录；我的柜子＋记录 → owned 已拥有
+  const defStatus=it?it.status:(preSeries?"none":"owned");
+  const stOpts=Object.entries(STATUS).map(([k,v])=>'<option value="'+k+'"'+(defStatus===k?" selected":"")+'>'+v+'</option>').join("");
+  formStart(it?"✏️ 编辑捏捏":"＋ 记录捏捏",
+    '<div class="form-row"><label>名称 *</label><input type="text" id="fName" value="'+esc(it?it.name:"")+'" placeholder="例：粉粉桃桃博士"></div>'+
+    '<div class="form-2col"><div class="form-row"><label>所属店铺 · 期数</label><select id="fSeries">'+seOpts+'</select></div><div class="form-row"><label>物流状态</label><select id="fStatus">'+stOpts+'</select></div></div>'+
+    '<div class="form-3col"><div class="form-row"><label>数量</label><input type="number" id="fQty" min="1" value="'+(it?(it.qty||1):1)+'"></div><div class="form-row"><label>单价 ¥</label><input type="number" id="fPrice" step="0.01" value="'+(it&&it.price!=null?it.price:"")+'"></div><div class="form-row"><label>克重 g</label><input type="number" id="fWeight" step="0.1" value="'+(it&&it.weight!=null?it.weight:"")+'"></div></div>'+
+    '<div class="form-3col"><div class="form-row"><label>购买日期</label><input type="date" id="fBuy" value="'+(it&&it.buyDate?new Date(it.buyDate).toISOString().slice(0,10):"")+'"></div><div class="form-row"><label>发货日期</label><input type="date" id="fShip" value="'+(it&&it.shipDate?new Date(it.shipDate).toISOString().slice(0,10):"")+'"></div><div class="form-row"><label>到手日期</label><input type="date" id="fArr" value="'+(it&&it.arriveDate?new Date(it.arriveDate).toISOString().slice(0,10):"")+'"></div></div>'+
+    '<div class="form-row"><label>销量（逛商家看板用，留空表示未知）</label><input type="number" id="fSales" min="0" value="'+(it&&it.sales!=null?it.sales:"")+'" placeholder="未知"></div>'+
+    '<div class="form-row"><label>我的打分</label><div class="star-picker" id="fStars">'+[1,2,3,4,5].map(i=>'<span data-v="'+i+'">★</span>').join("")+'</div></div>'+
+    '<div class="form-row"><label>备注（手感 / 心得）</label><textarea id="fNote" placeholder="例：手感超软，慢回弹">'+esc(it?it.note||"":"")+'</textarea></div>'+
+    '<div class="form-row"><label>图片（透明底抠图最佳）</label><div class="img-pick" onclick="document.getElementById(\'fImg\').click()"><div id="prevImg">'+(formImages.img?'<img src="'+esc(formImages.img)+'">':"📷 点击上传")+'</div></div><input type="file" id="fImg" class="hidden-input" accept="image/*" onchange="pickImg(event)"></div>',"saveItem");
+  document.getElementById("formModal").dataset.id=id||"";
+  const sb=document.getElementById("fStars"),paint=()=>sb.querySelectorAll("span").forEach(s=>s.classList.toggle("on",+s.dataset.v<=pickedStars));
+  paint();sb.querySelectorAll("span").forEach(s=>s.addEventListener("click",()=>{pickedStars=+s.dataset.v;paint()}));
+}
+function saveItem(){
+  const name=document.getElementById("fName").value.trim();if(!name){toast("请输入名称");return}
+  const d=v=>v?new Date(v+"T00:00:00").getTime():null;
+  const obj={name,seriesId:document.getElementById("fSeries").value,status:document.getElementById("fStatus").value,
+    qty:Math.max(1,parseInt(document.getElementById("fQty").value)||1),price:num(document.getElementById("fPrice").value),
+    weight:num(document.getElementById("fWeight").value),sales:num(document.getElementById("fSales").value),
+    buyDate:d(document.getElementById("fBuy").value),shipDate:d(document.getElementById("fShip").value),arriveDate:d(document.getElementById("fArr").value),
+    rating:pickedStars,note:document.getElementById("fNote").value.trim(),img:formImages.img||""};
+  const se=getSeries(obj.seriesId);obj.shopId=se?se.shopId:null;
+  const id=document.getElementById("formModal").dataset.id;
+  // 去重：名称+店铺+期数完全一致
+  if(!id){
+    const dup=db.items.find(x=>x.name===obj.name&&x.shopId===obj.shopId&&x.seriesId===obj.seriesId);
+    if(dup){
+      if(confirm("该捏捏似乎已经录入过了，是否覆盖更新？\n「"+obj.name+"」")){
+        Object.assign(dup,obj);save();closeModal("formOverlay");renderHome();toast("已覆盖更新");return;
+      }else{toast("已取消保存（存在重复条目）");return}
+    }
+  }
+  if(id){Object.assign(db.items.find(x=>x.id===id),obj);toast("已保存");if(document.getElementById("detailOverlay").classList.contains("show"))openDetail(id)}
+  else{db.items.push({id:nid(),...obj,createdAt:Date.now()});toast("已记录 ✅")}
+  save();closeModal("formOverlay");if(document.querySelector("#page-home.active"))renderHome();if(document.querySelector("#page-shops.active"))renderShops();
+}
+function pickImg(e){
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>{const img=new Image();img.onload=()=>{
+    const MAX=720;let w=img.width,h=img.height;if(Math.max(w,h)>MAX){const k=MAX/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k)}
+    const cv=document.createElement("canvas");cv.width=w;cv.height=h;cv.getContext("2d").drawImage(img,0,0,w,h);
+    formImages.img=cv.toDataURL("image/jpeg",.82);
+    document.getElementById("prevImg").innerHTML='<img src="'+formImages.img+'">';
+  };img.src=ev.target.result};
+  r.readAsDataURL(f);e.target.value="";
+}
+function openWishForm(id){
+  const w=id?db.wishlist.find(x=>x.id===id):null;
+  formStart(w?"✏️ 编辑心愿":"🎁 添加心愿",
+    '<div class="form-row"><label>名称 *</label><input type="text" id="fWName" value="'+esc(w?w.name:"")+'" placeholder="例：天鹅湖限定"></div>'+
+    '<div class="form-2col"><div class="form-row"><label>商家</label><input type="text" id="fWShop" value="'+esc(w?(w.shop||""):"")+'" placeholder="例：软软屋"></div>'+
+    '<div class="form-row"><label>期望价格 ¥</label><input type="number" id="fWPrice" step="0.01" value="'+(w&&w.price!=null?w.price:"")+'"></div></div>'+
+    '<div class="form-row"><label>备注</label><textarea id="fWNote" placeholder="为什么心动？">'+esc(w?(w.note||""):"")+'</textarea></div>',"saveWish");
+  document.getElementById("formModal").dataset.wid=id||"";
+}
+function saveWish(){
+  const n=document.getElementById("fWName").value.trim();if(!n){toast("请输入名称");return}
+  const wid=document.getElementById("formModal").dataset.wid||"";
+  const data={name:n,shop:document.getElementById("fWShop").value.trim(),price:num(document.getElementById("fWPrice").value),note:document.getElementById("fWNote").value.trim()};
+  if(wid){const w=db.wishlist.find(x=>x.id===wid);if(w)Object.assign(w,data);toast("心愿已更新 ✨")}
+  else{db.wishlist.push({id:nid(),...data});toast("已加入心愿单 ✨")}
+  save();closeModal("formOverlay");showWish=true;statusFilters.clear();switchTab("home");
+}
+function closeModal(id){document.getElementById(id).classList.remove("show")}
+
+/* ==================== 卡片滑动打分（0~5，步进 0.5，实时半星裁剪） ====================
+   手势隔离：capture 阶段 stopPropagation → 不触发卡片按压/长按菜单/详情；
+   touch-action:none + preventDefault → 横滑不引发页面滚动；松手才写库。 */
+let rateDrag=null;
+function ratePaint(w,v){
+  w.querySelectorAll(".r-fill").forEach((f,i)=>{f.style.width=(Math.max(0,Math.min(1,v-i))*100)+"%"});
+}
+function rateValFrom(w,e){
+  const rc=w.getBoundingClientRect();
+  if(!rc.width)return 0;
+  return Math.max(0,Math.min(5,Math.round((e.clientX-rc.left)/rc.width*10)/2)); // 步进 0.5
+}
+document.addEventListener("pointerdown",e=>{
+  const w=e.target.closest(".rate-wrap");
+  if(!w||w.classList.contains("static"))return;
+  if(selectMode||seriesSelectMode)return;
+  e.stopPropagation();e.preventDefault();          // 绝不冒泡到卡片：无按压、无长按计时、无详情
+  const id=w.dataset.rateId;if(!id)return;
+  const it=db.items.find(x=>x.id===id);if(!it)return;
+  rateDrag={w,it,val:rateValFrom(w,e)};
+  ratePaint(w,rateDrag.val);
+  const move=ev=>{
+    if(!rateDrag)return;
+    ev.preventDefault();                            // 横向滑动不滚动页面
+    rateDrag.val=rateValFrom(rateDrag.w,ev);
+    ratePaint(rateDrag.w,rateDrag.val);
+  };
+  const up=()=>{
+    if(!rateDrag)return;
+    const{it,val}=rateDrag;rateDrag=null;
+    document.removeEventListener("pointermove",move);
+    document.removeEventListener("pointerup",up);
+    document.removeEventListener("pointercancel",up);
+    it.rating=val;save();
+    if(navigator.vibrate&&val>0)navigator.vibrate(10);
+    toast(val>0?"打分 "+val+" ⭐":"已清除打分");
+    // 仅当正按「打分最高」排序浏览柜子时重排一次；其余场景不重绘，保持丝滑
+    const tab=document.querySelector(".tab.on");
+    if(sortMode==="rating"&&tab&&tab.dataset.t==="home"&&!showWish)renderHome();
+  };
+  document.addEventListener("pointermove",move,{passive:false});
+  document.addEventListener("pointerup",up);
+  document.addEventListener("pointercancel",up);
+},{capture:true});
+/* 星条上的 click / 右键 / 长按上下文一律拦截，绝不冒泡成卡片行为（多选模式下放行，让点击冒泡为勾选） */
+document.addEventListener("click",e=>{
+  if(selectMode||seriesSelectMode)return;
+  if(e.target.closest(".rate-wrap")){e.stopPropagation();e.preventDefault()}
+},true);
+document.addEventListener("contextmenu",e=>{
+  if(selectMode||seriesSelectMode)return;
+  if(e.target.closest(".rate-wrap")){e.stopPropagation();e.preventDefault()}
+},true);
+
+/* ==================== 全局 pointerdown 即时按压反馈 ==================== */
+document.addEventListener("pointerdown",e=>{
+  // 多选勾选态下：任何卡片/按钮都不加按压特效，避免抖动干扰勾选
+  if(e.target.closest(".selecting"))return;
+  const el=e.target.closest(".btn,.i-btn,.tab,.st,.shop-item,.series-card,.eye,.sb-btn,.cost-tile .eye");
+  if(el&&!el.classList.contains("pressable"))el.classList.add("pressable");
+  if(el)el.classList.add("pressing");
+},{passive:true});
+["pointerup","pointercancel","pointerleave"].forEach(ev=>document.addEventListener(ev,e=>{
+  document.querySelectorAll(".pressing").forEach(el=>{
+    if(ev!=="pointerleave"||!el.contains(e.relatedTarget))el.classList.remove("pressing");
+  });
+},{passive:true}));
+
+/* ==================== 弹性滚动边界（橡皮筋回弹） ==================== */
+(function(){
+  let sy=0,pull=0,active=false,zone=null;
+  document.addEventListener("touchstart",e=>{
+    zone=e.target.closest(".scroll-zone");if(!zone)return;
+    sy=e.touches[0].clientY;active=true;pull=0;
+  },{passive:true});
+  document.addEventListener("touchmove",e=>{
+    if(!active||!zone)return;
+    const dy=e.touches[0].clientY-sy;
+    const atTop=zone.scrollTop<=0,atBottom=zone.scrollTop+zone.clientHeight>=zone.scrollHeight-1;
+    if((atTop&&dy>0)||(atBottom&&dy<0)){
+      pull=Math.max(-90,Math.min(90,dy*0.32));
+      zone.style.transition="none";zone.style.transform="translateY("+pull+"px)";
+    }
+  },{passive:true});
+  document.addEventListener("touchend",()=>{
+    if(active&&zone&&pull){zone.style.transition="";zone.style.transform="";pull=0}
+    active=false;
+  },{passive:true});
+})();
+
+/* PWA manifest（内联） */
+(function(){const mf={name:"赛博捏捏柜",short_name:"捏捏柜",display:"standalone",start_url:".",background_color:"#fdf2f8",theme_color:"#f9a8d4"};
+const l=document.createElement("link");l.rel="manifest";l.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:"application/json"}));document.head.appendChild(l)})();
+
+load();
+document.getElementById("viewBtn").textContent=viewMode==="grid"?"▦":"☰";
+renderHome();
+</script>
+</body>
+</html>
